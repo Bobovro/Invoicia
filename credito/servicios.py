@@ -117,22 +117,14 @@ class ServicioModeloLocal:
         )
 
 
-class ServicioModeloComparado:
-    """Carga el modelo de la comparación temporal al iniciar la sesión de demo."""
+class ServicioModeloPortable:
+    """Evalúa con los parámetros e información del modelo seleccionado."""
 
     modo = 'experimental'
 
-    def __init__(self, carpeta_artefactos: Path, ruta_train: Path):
-        from .modelo_portable import huella
-
-        carpeta = Path(carpeta_artefactos)
-        ruta_modelo = carpeta / 'modelo_comparacion.json'
-        self.informe = json.loads((carpeta / 'evaluacion_comparacion.json').read_text(encoding='utf-8'))
-        if self.informe['train_sha256'] != huella(ruta_train):
-            raise ValueError('La comparación se entrenó con otro train.csv.')
-        if self.informe['modelo_sha256'] != huella(ruta_modelo):
-            raise ValueError('El modelo y su informe no pertenecen a la misma ejecución.')
-        self.modelo = json.loads(ruta_modelo.read_text(encoding='utf-8'))
+    def __init__(self, modelo, informe):
+        self.modelo = modelo
+        self.informe = informe
 
     def evaluar(self, solicitud: SolicitudCredito) -> ResultadoEvaluacion:
         from .modelo_portable import predecir_portable
@@ -148,3 +140,20 @@ class ServicioModeloComparado:
             advertencias=('Probabilidad sin recalibración para un período posterior.',)
             + (('Valores fuera del rango observado: ' + ', '.join(fuera) + '.',) if fuera else ()),
         )
+
+
+class ServicioModeloComparado(ServicioModeloPortable):
+    """Carga y coteja los artefactos locales de la comparación temporal."""
+
+    def __init__(self, carpeta_artefactos: Path, ruta_train: Path):
+        from .modelo_portable import huella
+
+        carpeta = Path(carpeta_artefactos)
+        ruta_modelo = carpeta / 'modelo_comparacion.json'
+        informe = json.loads((carpeta / 'evaluacion_comparacion.json').read_text(encoding='utf-8'))
+        if informe['train_sha256'] != huella(ruta_train):
+            raise ValueError('La comparación se entrenó con otro train.csv.')
+        if informe['modelo_sha256'] != huella(ruta_modelo):
+            raise ValueError('El modelo y su informe no pertenecen a la misma ejecución.')
+        modelo = json.loads(ruta_modelo.read_text(encoding='utf-8'))
+        super().__init__(modelo, informe)

@@ -101,8 +101,8 @@ def vista_solicitud(boceto):
     ])
 
 
-def crear_app(carpeta=ROOT, servicio: ServicioEvaluacion | None = None):
-    train, _ = cargar_datos(carpeta)
+def crear_app(carpeta=ROOT, servicio: ServicioEvaluacion | None = None, *, historico=None):
+    train = cargar_datos(carpeta)[0] if historico is None else None
     servicio = servicio if servicio is not None else ServicioBoceto()
     boceto = servicio.modo == 'boceto'
     app = Dash(__name__, title='Invoicia · Créditos vehiculares', assets_folder=str(ROOT / 'assets'),
@@ -162,12 +162,12 @@ def crear_app(carpeta=ROOT, servicio: ServicioEvaluacion | None = None):
     @app.callback(Output('kpis', 'children'), Output('segmentos', 'figure'), Output('tendencia', 'figure'),
                   Output('tabla-segmentos', 'children'), Input('periodo', 'value'), Input('segmento', 'value'))
     def actualizar(periodo, segmento):
-        return resumen_historico(train, periodo, segmento)
+        return resumen_historico(train, periodo, segmento, historico=historico)
 
     @app.callback(Output('descarga', 'data'), Input('exportar', 'n_clicks'),
                   State('periodo', 'value'), State('segmento', 'value'), prevent_initial_call=True)
     def exportar(_, periodo, segmento):
-        _, tabla = agrupar_historico(train, periodo, segmento)
+        tabla = agrupar_historico(train, periodo, segmento)[1] if historico is None else historico(periodo, segmento)[1]
         tabla = tabla.rename_axis('segmento').reset_index()
         tabla.insert(0, 'periodo', PERIODOS[periodo])
         tabla.insert(1, 'dimension', SEGMENTOS[segmento])

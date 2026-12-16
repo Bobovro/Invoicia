@@ -1,0 +1,5 @@
+dash>=3.4,<4
+numpy>=2.2,<3
+pandas>=2.2,<4
+plotly>=6,<8
+gunicorn>=23,<24; sys_platform != 'win32'

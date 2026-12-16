@@ -77,6 +77,47 @@ Si el entrenamiento ya generó `artifacts/modelo_comparacion.json` y
 El inicio con `--modelo` comprueba el CSV y la correspondencia entre el modelo y el informe. Los parámetros se guardan en JSON y se evalúan con NumPy. `comparar_modelos.py` elige por Brier en septiembre y reporta
 octubre como evaluación retrospectiva. Los umbrales son didácticos.
 
+## Publicar la demo en Render
+
+Render ejecuta Dash y crea el enlace público a partir del código en GitHub. La
+demo usa agregados de la cartera y parámetros del modelo. Los CSV del reto y las
+predicciones individuales se quedan en tu equipo. El formulario sirve para probar
+el modelo con solicitudes de ejemplo.
+
+1. Desde PowerShell, genera el archivo de la demo con el modelo ya entrenado.
+
+   ```powershell
+   .venv/Scripts/python.exe -m credito.demo
+   ```
+
+2. Sube a GitHub los archivos de este cambio.
+
+   ```powershell
+   git add README.md credito/analitica.py credito/demo.py credito/servicios.py credito/tablero.py requirements.txt requirements-web.txt web.py
+   git commit -m "Preparar demo web de Invoicia"
+   git push origin main
+   ```
+
+3. Abre el [panel de Render](https://dashboard.render.com/), elige **New → Web
+   Service** y conecta el repositorio **Bobovro/Invoicia** y su rama **main**.
+   Configura **Python 3** y el tipo de instancia **Free**.
+
+   | Campo | Valor |
+   | --- | --- |
+   | Build Command | `pip install -r requirements-web.txt` |
+   | Start Command | `gunicorn --bind 0.0.0.0:$PORT web:server` |
+   | Health Check Path | `/health` |
+
+4. En **Advanced → Secret Files**, crea `invoicia_demo.json` y pega el contenido
+   completo de `artifacts/invoicia_demo.json`. Puedes copiarlo al portapapeles con
+   `Get-Content -Raw -Encoding UTF8 .\artifacts\invoicia_demo.json | Set-Clipboard`.
+5. Pulsa **Deploy Web Service**. Cuando aparezca como **Live**, abre el enlace
+   `onrender.com`, cambia el filtro del tablero y prueba **Cargar ejemplo → Revisar
+   solicitud**. Comparte ese enlace.
+
+La instancia gratuita se suspende tras 15 minutos sin tráfico y se reanuda cuando
+alguien abre el enlace. Consulta la [guía de Render](https://render.com/docs/free).
+
 ## Cómo se conecta el aprendizaje
 
 El flujo está separado en tres responsabilidades:
