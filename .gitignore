@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+tmp/
+.pytest_cache/
+
+# Datos locales del reto y reportes generados
+*.csv
+/*.xlsx
+/*.pdf
+/outputs/
+/artifacts/
+
+# Configuración local y cachés de notebooks
+.env
+.env.*
+!.env.example
+.ipynb_checkpoints/
