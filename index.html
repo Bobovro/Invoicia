@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explora la cartera de créditos vehiculares y prueba la evaluación experimental de la primera cuota.">
+  <title>Invoicia · Créditos vehiculares</title>
+  <link rel="icon" href="./assets/marca.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./assets/style.css">
+  <script defer src="./pages/datos.js"></script>
+  <script defer src="./pages/modelo.js"></script>
+  <script defer src="./pages/app.js"></script>
+</head>
+<body class="invoicia-pages">
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+  <aside class="sidebar">
+    <a class="marca-enlace" href="#historico">
+      <img class="marca" src="./assets/marca.svg" alt="">
+      <div><strong>invoicia</strong><span>Créditos vehiculares</span></div>
+    </a>
+    <p class="nav-titulo">ESPACIO DE ANÁLISIS</p>
+    <nav aria-label="Navegación principal">
+      <a class="nav-item activo" id="nav-historico" href="#historico" aria-current="page">
+        <img class="icono" src="./assets/icons/resumen.svg" alt=""> Dashboard
+      </a>
+      <a class="nav-item" id="nav-solicitud" href="#solicitud">
+        <img class="icono" src="./assets/icons/evaluacion.svg" alt=""> Evaluar solicitud
+      </a>
+    </nav>
+    <div class="sidebar-pie">
+      <div class="avatar" aria-hidden="true">U</div>
+      <div><strong>Proyecto UPC</strong><span>Riesgo y ventas</span></div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb">
+        <span>Espacio de trabajo</span><span class="separador" aria-hidden="true">/</span>
+        <strong id="ruta-actual">Dashboard</strong>
+      </div>
+      <div class="topbar-estado"><span class="reto">RETO UPC</span></div>
+    </header>
+
+    <main id="contenido" class="contenido" tabindex="-1">
+      <noscript><p class="error">Activa JavaScript para usar el tablero y evaluar solicitudes.</p></noscript>
+      <p id="estado-pagina" class="error" role="alert" hidden></p>
+
+      <section id="historico" aria-labelledby="titulo-cartera">
+        <div class="cabecera-vista">
+          <div>
+            <h1 id="titulo-cartera">Panorama de cartera</h1>
+            <p class="descripcion">Créditos vehiculares · comportamiento de la primera cuota</p>
+          </div>
+          <a href="#solicitud" class="boton primario">
+            <img class="icono" src="./assets/icons/mas.svg" alt=""> Evaluar solicitud
+          </a>
+        </div>
+        <div class="barra-filtros">
+          <div class="filtro-periodo">
+            <img class="icono" src="./assets/icons/calendario.svg" alt="">
+            <label for="periodo">Período</label><select id="periodo"></select>
+          </div>
+          <span class="estado verde"><span class="estado-punto"></span> Histórico observado</span>
+        </div>
+        <div class="metricas" aria-live="polite">
+          <article class="metrica">
+            <p class="metrica-nombre">Créditos desembolsados</p>
+            <strong class="metrica-valor" id="creditos">—</strong><small>Operaciones del período</small>
+          </article>
+          <article class="metrica">
+            <p class="metrica-nombre">Primera cuota incumplida</p>
+            <strong class="metrica-valor" id="incumplimientos">—</strong><small>Casos observados</small>
+          </article>
+          <article class="metrica">
+            <p class="metrica-nombre">Tasa de incumplimiento</p>
+            <strong class="metrica-valor" id="tasa">—</strong><small>Sobre los créditos del período</small>
+          </article>
+          <article class="metrica">
+            <p class="metrica-nombre">LTV mediano</p>
+            <strong class="metrica-valor" id="ltv-mediano">—</strong><small>Porcentaje financiado reportado</small>
+          </article>
+        </div>
+        <p id="estado-graficos" class="fuente" role="status" hidden></p>
+        <div class="graficos-grid" id="graficos-cartera">
+          <article class="panel">
+            <div class="cabecera-panel"><div>
+              <h2>Evolución del incumplimiento</h2>
+              <p class="ayuda">Agosto a octubre de 2018</p>
+            </div></div>
+            <div id="tendencia" class="grafico"></div>
+            <div class="leyenda"><span class="leyenda-punto"></span> Primera cuota no pagada al vencimiento</div>
+          </article>
+          <article class="panel">
+            <div class="cabecera-panel"><div>
+              <h2>Incumplimiento por segmento</h2>
+              <p class="ayuda">Tasa observada en el período seleccionado</p>
+            </div></div>
+            <div class="filtro-segmento">
+              <label for="segmento">Comparar por</label><select id="segmento"></select>
+            </div>
+            <div id="segmentos" class="grafico"></div>
+            <div class="leyenda"><span class="leyenda-linea"></span> Línea punteada: tasa general del período</div>
+          </article>
+        </div>
+        <article class="panel panel-tabla">
+          <div class="cabecera-panel">
+            <div><h2>Detalle de segmentos</h2><p class="ayuda">Cantidades y proporciones de la selección actual</p></div>
+            <button id="exportar" class="boton texto" type="button">
+              <img class="icono" src="./assets/icons/descarga.svg" alt=""> Exportar CSV
+            </button>
+          </div>
+          <div class="tabla-scroll" tabindex="0" role="region" aria-label="Tabla de segmentos">
+            <table>
+              <thead><tr>
+                <th scope="col">Segmento</th><th scope="col">Créditos</th>
+                <th scope="col">Participación</th><th scope="col">Incumplimientos</th><th scope="col">Tasa</th>
+              </tr></thead>
+              <tbody id="tabla-segmentos"></tbody>
+            </table>
+          </div>
+        </article>
+        <p class="fuente">Fuente: train.csv · Créditos desembolsados. La tasa divide los incumplimientos de primera cuota entre los créditos del período.</p>
+      </section>
+
+      <section id="solicitud" aria-labelledby="titulo-solicitud" hidden>
+        <div class="cabecera-vista">
+          <div>
+            <h1 id="titulo-solicitud">Evaluar solicitud</h1>
+            <p class="descripcion">Revisa un caso de crédito vehicular.</p>
+          </div>
+          <button id="ejemplo" class="boton secundario" type="button">
+            <img class="icono" src="./assets/icons/reiniciar.svg" alt=""> Cargar ejemplo
+          </button>
+        </div>
+        <div class="nota-boceto">
+          <img class="icono" src="./assets/icons/info.svg" alt="">
+          <div><strong>Evaluación experimental.</strong> Usa datos de ejemplo para probar el modelo académico.</div>
+        </div>
+        <div class="evaluacion-grid">
+          <form class="panel panel-formulario" id="formulario-solicitud">
+            <div class="titulo-formulario"><h2>Datos de la solicitud</h2></div>
+            <div class="formulario">
+              <div class="campo">
+                <label for="ltv">LTV reportado (%)</label>
+                <input id="ltv" type="number" min="0.01" max="100" step="any" placeholder="Ej. 82" required aria-describedby="ltv-ayuda">
+                <small id="ltv-ayuda">Porcentaje financiado reportado por la entidad.</small>
+              </div>
+              <div class="campo">
+                <label for="empleo">Tipo de empleo</label>
+                <select id="empleo" required></select>
+              </div>
+            </div>
+            <hr>
+            <div class="titulo-formulario"><h2>Comportamiento crediticio</h2></div>
+            <div class="formulario">
+              <div class="campo">
+                <label for="historial">Historial crediticio</label>
+                <select id="historial">
+                  <option value="si">Con puntaje de buró</option>
+                  <option value="no">Sin historial de buró</option>
+                </select>
+              </div>
+              <div class="campo">
+                <label for="puntaje">Puntaje del buró</label>
+                <input id="puntaje" type="number" min="1" max="890" step="1" placeholder="Ej. 650" required aria-describedby="puntaje-ayuda">
+                <small id="puntaje-ayuda">Sin historial se registra 0 automáticamente.</small>
+              </div>
+              <div class="campo">
+                <label for="mora">Cuentas con mora · últimos 6 meses</label>
+                <input id="mora" type="number" min="0" max="20" step="1" placeholder="Ej. 1" required>
+              </div>
+            </div>
+            <div class="acciones-formulario">
+              <span class="ayuda">El cálculo se realiza en tu navegador.</span>
+              <button id="evaluar" class="boton primario" type="submit">
+                Revisar solicitud <img class="icono" src="./assets/icons/flecha.svg" alt="">
+              </button>
+            </div>
+          </form>
+          <aside class="panel panel-resultado">
+            <div class="cabecera-panel"><div><h2>Resumen de evaluación</h2><p class="ayuda">Solicitud actual</p></div></div>
+            <div id="resultado" class="resultado" aria-live="polite">
+              <p class="ayuda" id="mensaje-resultado">Completa los datos para revisar la solicitud.</p>
+              <div class="probabilidad-pendiente">
+                <span>Probabilidad estimada de incumplir la primera cuota</span>
+                <strong id="probabilidad">—</strong>
+              </div>
+              <div id="detalle-resultado" hidden>
+                <dl class="solicitud-resumen">
+                  <div><dt>LTV reportado</dt><dd id="resultado-ltv"></dd></div>
+                  <div><dt>Tipo de empleo</dt><dd id="resultado-empleo"></dd></div>
+                  <div><dt>Puntaje de buró</dt><dd id="resultado-puntaje"></dd></div>
+                  <div><dt>Cuentas con mora</dt><dd id="resultado-mora"></dd></div>
+                </dl>
+                <p class="fuente" id="resultado-modelo"></p>
+                <p class="aviso" id="resultado-aviso"></p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+      <footer><span>Invoicia · Prototipo académico</span><span>Datos de 2018</span></footer>
+    </main>
+  </div>
+</body>
+</html>

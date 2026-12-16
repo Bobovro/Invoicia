@@ -1,9 +1,10 @@
 # Invoicia · Créditos vehiculares · reto UPC
 
-Boceto funcional en Python y Dash. La cartera utiliza los CSV originales de la
-carpeta; el formulario valida datos y muestra **Modelo pendiente**. No genera una
-probabilidad de ejemplo ni carga automáticamente el experimento existente.
-El notebook de referencia se conserva sin modificaciones en Descargas.
+Invoicia se puede abrir en GitHub Pages y ejecutar localmente con Python y Dash.
+La versión de GitHub Pages muestra la cartera histórica y usa el modelo de la
+comparación para evaluar casos de ejemplo. En Dash, el modo local sin argumentos
+usa los CSV originales y muestra **Modelo pendiente** en el formulario. Con
+`--modelo` activa la estimación.
 
 La interfaz tiene dos vistas dirigidas a riesgo y ventas: **Dashboard** y
 **Evaluar solicitud**. Los filtros y la descarga de segmentos funcionan con el
@@ -11,11 +12,38 @@ histórico real. La evaluación no guarda solicitudes. La demo con `--modelo` us
 preparación, entrenamiento y validación se documentan y ejecutan fuera de la
 interfaz, en los scripts y artefactos del proyecto.
 
+## Abrir y publicar con GitHub Pages
+
+Abre `index.html` en el navegador para probar la versión web. Los filtros, la
+descarga de agregados y la evaluación se ejecutan en el navegador. Los gráficos
+cargan Plotly por internet.
+
+Si el repositorio ya publica `main` desde `/ (root)`, sube estos cambios para que
+GitHub Pages use `index.html` como portada.
+
+```powershell
+git add .nojekyll index.html pages/ assets/style.css exportar_pages.py README.md
+git commit -m "Publicar Invoicia en GitHub Pages"
+git push origin main
+```
+
+Espera a que termine el despliegue de Pages en **Actions** y abre
+[Invoicia](https://bobovro.github.io/Invoicia/). Prueba **Evaluar solicitud →
+Cargar ejemplo → Revisar solicitud**. La estimación del caso de ejemplo con el
+modelo actual es 21,2 %.
+
+El archivo `pages/datos.js` contiene agregados por período y segmento,
+figuras y parámetros del modelo. Los visitantes pueden descargar ese archivo.
+Los CSV originales y las predicciones individuales se mantienen en local.
+Cuando cambien el entrenamiento o las agregaciones, regenera los datos con
+`.venv/Scripts/python.exe exportar_pages.py` desde la raíz del repositorio.
+
 ## Datos y notebook
 
 Coloca `train.csv` y `test.csv` del reto en la raíz de tu copia local. El repositorio
-versiona el código y el notebook. Los CSV, las predicciones, los modelos entrenados
-y las salidas generadas se guardan localmente.
+versiona el código, el notebook y los datos agregados y parámetros de la demo
+pública. Los CSV, las predicciones por fila y los artefactos de entrenamiento
+se guardan localmente.
 
 [Notebook de comparación](notebooks/UPC_Comparacion_Modelos_Invoicia.ipynb)
 reproduce las métricas y los gráficos con esos dos CSV. Sigue el apartado de demo

@@ -227,3 +227,25 @@ tbody tr:hover { background:#fafcf8; }
   .acciones-formulario .boton { width:100%; }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
+
+/* Controles nativos de la versión para GitHub Pages. */
+.invoicia-pages [hidden] { display:none !important; }
+.invoicia-pages select {
+  min-height:36px;
+  padding:6px 9px;
+  color:var(--tinta);
+  background:#fdfefb;
+  border:1px solid #dce2d7;
+  border-radius:5px;
+  font:inherit;
+}
+.invoicia-pages select:focus-visible { outline:3px solid #88b46a; outline-offset:3px; }
+.invoicia-pages .campo select { width:100%; min-height:43px; }
+.invoicia-pages .sidebar-pie { margin-top:auto; }
+.invoicia-pages .filtro-segmento label { white-space:nowrap; }
+.invoicia-pages .probabilidad-pendiente { margin-bottom:0; }
+.invoicia-pages .sin-graficos { grid-template-columns:1fr; }
+.invoicia-pages .sin-graficos > article:first-child,
+.invoicia-pages .sin-graficos .grafico,
+.invoicia-pages .sin-graficos .leyenda { display:none; }
+.invoicia-pages .sin-graficos .filtro-segmento { padding-bottom:16px; }
