@@ -37,11 +37,33 @@ Con Python 3.11 o posterior y ambos CSV en la raíz, ejecuta en PowerShell
 ```powershell
 python -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements-avanzado.txt
-.venv/Scripts/python.exe entrenar_final.py
+.venv/Scripts/python.exe entrenar_modelo.py
 .venv/Scripts/python.exe app.py --port 8052
 ```
 
-Para comparar sin activar, usa `entrenar_final.py --solo-comparar`. El entrenamiento reproduce las seis variantes desde `credito/parametros_v6.json` y verifica la inferencia contra los 98.364 casos de octubre. La referencia de 20 campos se reproduce con `entrenar_avanzado.py`. Los entrenamientos anteriores pueden sustituir la versión activa si se ejecutan sin su opción de solo comparación.
+### Un solo comando de entrenamiento
+
+`python entrenar_modelo.py` prepara los datos, calcula las variables, ajusta seis variantes con los parámetros de `credito/parametros_v6.json`, selecciona en septiembre y verifica la inferencia sobre 98.364 créditos de octubre. Solo después actualiza el modelo local, el informe, la demo y los archivos web. Si falla la exportación se restaura la versión local anterior. La publicación en GitHub se hace aparte.
+
+Para abrir el tablero con el modelo ya generado basta con `python app.py`. Si usas PowerShell sin activar el entorno, sustituye `python` por `.venv/Scripts/python.exe`.
+
+| Qué quieres hacer | Comando |
+| --- | --- |
+| Entrenar y actualizar Invoicia localmente | `python entrenar_modelo.py` |
+| Entrenar y revisar resultados sin cambiar el tablero | `python entrenar_modelo.py --solo-comparar` |
+| Verificar los candidatos de `artifacts/final/` sin reentrenar ni activar | `python entrenar_modelo.py --reusar-ajuste --solo-comparar` |
+| Activar el ajuste ya calculado después de verificarlo de nuevo | `python entrenar_modelo.py --reusar-ajuste` |
+
+Los experimentos se ejecutan por separado y no pueden activar sus resultados. El flujo normal utiliza los parámetros seleccionados previamente para evitar repetir la búsqueda completa en cada ejecución.
+
+| Experimento | Comando | Carpeta dentro de `artifacts/` |
+| --- | --- | --- |
+| Regresión logística y Naive Bayes | `python entrenar_modelo.py --experimento inicial` | `inicial/` |
+| Comparación de cinco clasificadores | `python entrenar_modelo.py --experimento comparacion` | `previo_15_campos/` |
+| Búsqueda de hiperparámetros para 20 campos | `python entrenar_modelo.py --experimento avanzado` | `avanzado/` |
+| Estabilidad de las variables del vehículo | `python entrenar_modelo.py --experimento estabilidad` | `estabilidad/` |
+| Perfil del proveedor | `python entrenar_modelo.py --experimento proveedor` | `estabilidad/proveedor/` |
+| Comparación de 34 combinaciones | `python entrenar_modelo.py --experimento conjunto` | `mejora_conjunta/` |
 
 - [01 · Indicadores por operación](notebooks/UPC_01_Variables_Equipo_Colab.ipynb)
 - [02 · Comparación de variables](notebooks/UPC_02_Comparacion_Variables_Equipo.ipynb)
@@ -78,11 +100,10 @@ Desde el entorno del proyecto, con los CSV en la raíz, ejecutar
 
 ```powershell
 .venv/Scripts/python.exe -m pip install -r requirements-avanzado.txt
-.venv/Scripts/python.exe entrenar_avanzado.py
-.venv/Scripts/python.exe app.py --port 8052
+.venv/Scripts/python.exe entrenar_modelo.py --experimento avanzado
 ```
 
-El proceso crea o reutiliza la referencia en `artifacts/previo_15_campos`, guarda los ensayos en `artifacts/avanzado`, comprueba la inferencia portable contra octubre y actualiza los parámetros activos y las dos versiones HTML. Con `--solo-comparar` deja la aplicación intacta. Con `--reusar-busqueda` reutiliza las 100 configuraciones locales. El comando clásico `comparar_modelos.py` vuelve a activar el modelo anterior. Para restaurar el último ensamble comprobado usa `entrenar_avanzado.py --activar-verificado`.
+El proceso crea o reutiliza la referencia en `artifacts/previo_15_campos`, guarda los ensayos en `artifacts/avanzado` y comprueba la inferencia portable. Añadir `--reusar-busqueda` permite aprovechar las 100 configuraciones locales. El ensamble de 21 campos sigue activo.
 
 ## Referencia de 15 campos · Gradient Boosting con vehículo y buró
 
@@ -143,7 +164,8 @@ Si el repositorio ya publica `main` desde `/ (root)`, sube estos cambios para qu
 GitHub Pages use `index.html` como portada.
 
 ```powershell
-git add entrenar_final.py app.py index.html pages/ assets/ credito/ comparar_modelos.py exportar_pages.py entrenar_avanzado.py requirements-avanzado.txt notebooks/ tests/ README.md
+git add -u -- '*.py'
+git add entrenar_modelo.py app.py index.html pages/ assets/ credito/ exportar_pages.py requirements-avanzado.txt notebooks/ tests/ README.md
 git commit -m "Actualizar entrenamiento y tablero de Invoicia"
 git push origin main
 ```
@@ -182,7 +204,7 @@ incorpora el análisis de **Misión Académica (2)** y llama a las mismas reglas
 de lectura, duraciones y agregación del tablero. El
 [notebook de comparación](notebooks/UPC_Comparacion_Modelos_Invoicia.ipynb)
 incorpora las ideas de **Copia de Análisis dataset** y ejecuta el mismo módulo
-`credito/comparacion.py` que genera los artefactos de Invoicia.
+`credito/comparacion.py` que genera la referencia histórica de 15 campos.
 
 Para ejecutarlos en Colab, clona el repositorio actualizado, coloca los CSV en
 la carpeta del proyecto y usa esa copia del notebook. Para ejecutarlos en VS Code,
@@ -196,7 +218,7 @@ El entorno `.venv` pertenece a este proyecto. No hace falta activarlo:
 python3 -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements-avanzado.txt
 # En una copia nueva con ambos CSV en la raíz
-.venv/Scripts/python.exe entrenar_final.py
+.venv/Scripts/python.exe entrenar_modelo.py
 .venv/Scripts/python.exe app.py
 ```
 
@@ -221,8 +243,10 @@ puede seguir sirviendo una interfaz anterior con los estilos nuevos.
 | `app.py` | Inicia Dash y expone `server` para un servidor WSGI. |
 | `credito/datos.py` | Carga, controles de calidad, reglas deterministas y partición temporal. |
 | `credito/modelos.py` | Preparador ajustado solo con entrenamiento, regresión logística L2, Gaussian Naive Bayes y métricas. |
-| `train_model.py` | Reproduce el experimento previo en NumPy. |
-| `comparar_modelos.py` y `credito/comparacion.py` | Comparan cinco clasificadores y guardan el modelo de la demo. |
+| `entrenar_modelo.py` | Entrada única para entrenar y reproducir estudios. |
+| `credito/entrenamiento.py` y `credito/ajuste_final.py` | Preparación, ajuste, validación y activación del ensamble. |
+| `credito/experimentos/` | Estudios anteriores con salidas aisladas. |
+
 | `explore_data.py` | Genera estadísticas y seis gráficos HTML de exploración. |
 | `credito/tablero.py` | Vistas, navegación y callbacks de la interfaz. |
 | `credito/componentes.py` | Componentes visuales compartidos. |
@@ -232,21 +256,18 @@ puede seguir sirviendo una interfaz anterior con los estilos nuevos.
 | `assets/icons/` | Iconos SVG locales; no requiere recursos de terceros. |
 | `tests/` | Comprobaciones de cálculos, preparación, filtros e inferencia. |
 
-## Regenerar la referencia anterior de 15 campos y el tablero
+## Regenerar la referencia anterior de 15 campos
 
 ```powershell
-.venv/Scripts/python.exe -m pip install -r requirements.txt
-.venv/Scripts/python.exe comparar_modelos.py
-.venv/Scripts/python.exe exportar_pages.py
-.venv/Scripts/python.exe app.py --modelo
+.venv/Scripts/python.exe entrenar_modelo.py --experimento comparacion
 ```
 
-Si el entrenamiento ya generó `artifacts/modelo_comparacion.json` y
-`artifacts/evaluacion_comparacion.json`, basta con el último comando. En
-**Calificar solicitud**, pulsa **Cargar ejemplo** y **Calcular riesgo**.
+Esta comparación queda en `artifacts/previo_15_campos/`. Para consultar el modelo activo, abre el tablero con `python app.py`.
+
+En **Calificar solicitud**, pulsa **Cargar ejemplo** y **Calcular riesgo**.
 Abre **Cómo funciona el modelo**, debajo del formulario, para consultar las
 variables, la validación y el cambio de precisión del modelo activo.
-El resultado compara el riesgo estimado con el umbral fijado por F1 en
+El resultado compara el riesgo estimado con el umbral elegido en
 septiembre, muestra la clasificación simulada y detalla las entradas y las
 métricas retrospectivas de octubre. Las comparaciones cambian un dato o un grupo
 de datos por una referencia ilustrativa y expresan el cambio en puntos porcentuales.
@@ -265,7 +286,7 @@ primarias vencidas y su proporción. Los hiperparámetros se comparan por AP del
 
 Se reajusta el candidato con datos hasta el 15 de septiembre. Se estima la
 calibración sigmoide del 16 al 24 y se comprueba por Brier del 25 al 30.
-El modelo ajustado se conecta a Invoicia si mejora el Brier o la precisión entre
+En ese experimento se elegía el modelo ajustado si mejoraba el Brier o la precisión entre
 el 20 % de mayor riesgo en ese control y mantiene al menos el valor de la otra
 métrica. El umbral de alerta se determina por F1 en el mismo control.
 Octubre aporta métricas retrospectivas, y el protocolo original se conserva como
@@ -367,7 +388,7 @@ Se conserva como referencia técnica. No se reentrenó como parte del rediseño 
 se presenta como el modelo final en la interfaz. Para reproducirlo por separado:
 
 ```powershell
-.venv/Scripts/python.exe train_model.py
+.venv/Scripts/python.exe entrenar_modelo.py --experimento inicial
 ```
 
 1. Agosto de 2018: ajuste de candidatos y sus transformaciones.
@@ -391,10 +412,10 @@ del CSV de entrenamiento; no requiere ejecutar un objeto pickle al cargarlo.
 
 Se generan:
 
-- `artifacts/modelo.json`: modelo y preparación del experimento, desconectados del boceto.
-- `artifacts/evaluacion.json`: candidatos, particiones, desempeño y limitaciones.
-- `artifacts/calidad_datos.json`: perfil de los CSV y tratamientos.
-- `artifacts/predicciones_test.csv`: probabilidades por UNIQUEID de noviembre.
+- `artifacts/inicial/modelo.json`: modelo y preparación del experimento, desconectados del boceto.
+- `artifacts/inicial/evaluacion.json`: candidatos, particiones, desempeño y limitaciones.
+- `artifacts/inicial/calidad_datos.json`: perfil de los CSV y tratamientos.
+- `artifacts/inicial/predicciones_test.csv`: probabilidades por UNIQUEID de noviembre.
 
 Las probabilidades no están recalibradas. El modelo tiene discriminación limitada
 y puede subestimar el riesgo de octubre. No hay umbrales arbitrarios de aprobación,

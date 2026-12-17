@@ -93,6 +93,15 @@ def predecir_avanzado(params, frame):
     if params.get('proveedores'):
         ids = frame.get('SUPPLIER_ID', pd.Series(0, index=frame.index)).fillna(0)
         x['TASA_PROVEEDOR'] = aplicar_sucursal(ids, params['proveedores'])
+    if params.get('perfil_proveedor'):
+        from .perfil_proveedor import contrastes
+        x = contrastes(x, frame.assign(SUPPLIER_ID=ids), params['perfil_proveedor'])
+    if params.get('precios_vehiculo'):
+        from .estabilidad import agregar_vehiculo
+        x = agregar_vehiculo(x, frame, params['precios_vehiculo'])
+    if params.get('contexto_proveedor'):
+        from .mejora_conjunta import contexto
+        x = x.join(contexto(frame.assign(SUPPLIER_ID=ids), params['contexto_proveedor']))
     valores = x[params['columnas']].to_numpy(dtype='float32')
     if not np.isfinite(valores).all():
         raise ValueError('Revisa los datos financieros y del buró.')

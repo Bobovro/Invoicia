@@ -1,5 +1,4 @@
-"""Ejecutar: python train_model.py. Mantiene octubre para evaluación final."""
-import argparse
+"""Ejecutar: python entrenar_modelo.py --experimento inicial. Mantiene octubre para evaluación final."""
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -16,7 +15,7 @@ def guardar_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
 
 
-def entrenar(carpeta=ROOT, salida=ROOT / 'artifacts'):
+def entrenar(carpeta=ROOT, salida=ROOT / 'artifacts' / 'inicial'):
     salida = Path(salida)
     salida.mkdir(parents=True, exist_ok=True)
     train, test = cargar_datos(carpeta)
@@ -57,11 +56,3 @@ def entrenar(carpeta=ROOT, salida=ROOT / 'artifacts'):
     pd.DataFrame({'UNIQUEID': test.UNIQUEID, 'prob_incumplir_primera_cuota': modelo.predict_proba(prep.transform(test))}).to_csv(salida/'predicciones_test.csv', index=False)
     print(json.dumps(informe, ensure_ascii=False, indent=2))
     return bundle
-
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--data-dir', type=Path, default=ROOT)
-    parser.add_argument('--output-dir', type=Path, default=ROOT/'artifacts')
-    args = parser.parse_args()
-    entrenar(args.data_dir, args.output_dir)

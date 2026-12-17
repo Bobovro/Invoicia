@@ -1,14 +1,14 @@
-"""Entrena los candidatos y guarda el modelo que puede abrir Invoicia."""
+"""Comparación histórica de cinco clasificadores."""
 
 from credito.comparacion import comparar, guardar_comparacion
 from credito.datos import ROOT, cargar_datos
 
 
-if __name__ == '__main__':
+def ejecutar():
     train, _ = cargar_datos()
     modelo, informe, _, _ = comparar(train)
-    guardar_comparacion(modelo, informe, ROOT / 'train.csv', ROOT / 'artifacts')
-    print(f"Modelo activo en Invoicia: {informe['elegido']}")
+    guardar_comparacion(modelo, informe, ROOT / 'train.csv', ROOT / 'artifacts' / 'previo_15_campos')
+    print(f"Referencia de 15 campos: {informe['elegido']}")
     mejora = informe['validacion_integral']
     print(f"Variante candidata: {mejora['elegido']}. Calibración: {mejora['calibrado']}.")
     for nombre in [informe.get('referencia_activa'), informe['elegido']]:

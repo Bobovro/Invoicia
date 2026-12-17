@@ -17,7 +17,7 @@ if __name__ == '__main__':
     try:
         servicio = ServicioModeloComparado(ROOT / 'artifacts', ROOT / 'train.csv') if not args.boceto else None
     except (OSError, ValueError, ImportError) as error:
-        parser.error(f'No se pudo cargar el modelo: {error}. Revisa dependencias y ejecuta entrenar_final.py.')
+        parser.error(f'No se pudo cargar el modelo: {error}. Revisa dependencias y ejecuta python entrenar_modelo.py.')
     app = crear_app(servicio=servicio)
     app.run(host=args.host, port=args.port, debug=False)
 else:
