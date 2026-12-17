@@ -4,7 +4,8 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from credito.datos import MORA
+from credito.datos import CUENTAS_PRIMARIAS, MORA, VENCIDAS_PRIMARIAS, entradas_modelo
+from credito.modelo_portable import calibrar_probabilidad
 from credito.modelos import Modelo, Preparador, metricas
 
 
@@ -32,6 +33,24 @@ class MetricasTests(unittest.TestCase):
 
 
 class ModelosTests(unittest.TestCase):
+    def test_proporcion_de_cuentas_preserva_ceros_y_faltantes(self):
+        datos = pd.DataFrame({
+            'LTV': [80, 80, 80], 'PERFORM_CNS_SCORE': [700, 0, 700],
+            'EMPLOYMENT_TYPE': ['Salaried'] * 3, MORA: [1, 0, 0],
+            CUENTAS_PRIMARIAS: [4, 0, np.nan], VENCIDAS_PRIMARIAS: [1, 0, 1],
+        })
+        columnas = [CUENTAS_PRIMARIAS, VENCIDAS_PRIMARIAS, 'PROPORCION_PRIMARIAS_VENCIDAS']
+        preparado = entradas_modelo(datos, columnas)
+        np.testing.assert_allclose(preparado['PROPORCION_PRIMARIAS_VENCIDAS'], [.25, 0, np.nan])
+
+    def test_calibrador_reproduce_identidad_y_conserva_orden(self):
+        probabilidades = np.array([.10, .20, .65])
+        np.testing.assert_allclose(
+            calibrar_probabilidad(probabilidades, {'pendiente': 1, 'intercepto': 0}), probabilidades
+        )
+        ajustadas = calibrar_probabilidad(probabilidades, {'pendiente': .8, 'intercepto': -.2})
+        self.assertTrue((np.diff(ajustadas) > 0).all())
+
     def test_logistica_aprende_y_se_serializa(self):
         x = np.arange(-3,3,.05).reshape(-1,1)
         y = (x[:,0]>0).astype(int)

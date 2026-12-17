@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 172" fill="none">
+<defs>
+ <linearGradient id="car" x2=".35" y2="1"><stop stop-color="#87e7c3"/><stop offset=".6" stop-color="#34bf9e"/><stop offset="1" stop-color="#03826f"/></linearGradient>
+ <linearGradient id="glass" x2=".9" y2=".6"><stop stop-color="#39626d"/><stop offset="1" stop-color="#122f3b"/></linearGradient>
+ <g id="wheel"><circle r="28" fill="#123340"/><circle r="19" fill="#d3e8e7"/><circle r="15" fill="#59818b"/><path d="M0-15V15M-14-5 14 5M-9 12 9-12M-9-12 9 12M14-5-14 5" stroke="#d8eeec" stroke-width="3"/><circle r="5.5" fill="#183e49"/></g>
+</defs>
+<circle cx="204" cy="83" r="81" fill="#e2f6f1"/>
+<path d="M12 133h373M36 115h326M56 100V62h27v25M288 74V40h26v43M323 86V57h14v35M95 67V46h22v12" stroke="#c7e3df" stroke-width="2"/>
+<ellipse cx="199" cy="148" rx="162" ry="8" fill="#d7e9e8"/>
+<path d="M36 116 40 85 70 58 62 53 103 50 Q180 31 223 48 L283 79 Q345 83 361 103 L366 124 348 135 H55L35 126Z" fill="url(#car)" stroke="#11645d" stroke-width="2"/>
+<path d="M66 81 101 56Q126 48 163 48L163 80Z M171 48 Q206 47 222 54L268 79 174 80Z" fill="url(#glass)" stroke="#11424a" stroke-width="2"/>
+<path d="M111 53 96 81M164 48 171 81" stroke="#133945" stroke-width="5"/>
+<path d="M136 82 133 102 141 125H253L266 102 261 82M181 82V124M52 91 319 86" stroke="#0a766a" stroke-width="1.3"/>
+<path d="M49 128H345" stroke="#153c43" stroke-width="9"/>
+<path d="M63 131a35 35 0 0 1 70 0M265 131a35 35 0 0 1 70 0" fill="#0c3038"/>
+<use href="#wheel" x="98" y="124"/><use href="#wheel" x="300" y="124"/>
+<path d="M39 91 74 90 61 100H39" fill="#e96c53"/><path d="M316 92 351 96 360 105 334 103Z" fill="#eafff1"/>
+<path d="M343 113H365L364 121H347Z" fill="#143d43"/><path d="M150 90H163M194 90H207M239 77H253" stroke="#19444a" stroke-width="4" stroke-linecap="round"/>
+<path d="M141 119 248 116M65 84 267 82" stroke="#acffe0" stroke-width="2"/>
+</svg>

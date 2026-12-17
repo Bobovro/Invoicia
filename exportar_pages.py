@@ -1,9 +1,12 @@
 """Regenera los datos de la versión que se abre en GitHub Pages."""
 import json
+import base64
+import re
 
 from credito.analitica import PERIODOS, SEGMENTOS, resumen_historico
 from credito.datos import EMPLEOS, ROOT
 from credito.demo import cargar_demo, exportar_demo
+from credito.servicios import ENTRADAS_AMPLIADAS, IMPORTES, DATOS_VEHICULO, EJEMPLO_AMPLIADO, ENTRADA_EJEMPLO, ETIQUETAS_METRICAS
 
 
 def figura_web(figura):
@@ -12,12 +15,45 @@ def figura_web(figura):
     return resultado
 
 
+def exportar_autonomo():
+    """Genera un solo HTML local con las figuras, agregados y parámetros exportados."""
+    from plotly.offline import get_plotlyjs
+
+    def recurso(coincidencia):
+        ruta = ROOT / 'assets' / coincidencia.group(1)
+        return 'data:image/svg+xml;base64,' + base64.b64encode(ruta.read_bytes()).decode('ascii')
+
+    html = (ROOT / 'index.html').read_text(encoding='utf8')
+    css = (ROOT / 'assets' / 'style.css').read_text(encoding='utf8')
+    css = css.replace('./vehiculo.svg', './assets/vehiculo.svg')
+    html = html.replace('<link rel="stylesheet" href="./assets/style.css">', f'<style>{css}</style>')
+    html = re.sub(r'\./assets/([a-zA-Z0-9_/-]+\.svg)', recurso, html)
+    scripts = [get_plotlyjs()]
+    for archivo in ('datos.js', 'modelo.js', 'app.js'):
+        html = html.replace(f'<script defer src="./pages/{archivo}"></script>', '')
+        codigo = (ROOT / 'pages' / archivo).read_text(encoding='utf8')
+        scripts.append(codigo)
+    bloques = ''.join('<script>' + re.sub('</script', lambda _: r'<\/script', js, flags=re.I)
+                      + '</script>' for js in scripts)
+    destino = ROOT / 'outputs' / 'Invoicia.html'
+    destino.parent.mkdir(exist_ok=True)
+    destino.write_text(html.replace('</body>', bloques + '</body>'), encoding='utf8')
+    return destino
+
+
 def main():
     ruta_demo = exportar_demo()
-    historico, _ = cargar_demo(ruta_demo)
+    historico, servicio = cargar_demo(ruta_demo)
     demo = json.loads(ruta_demo.read_text(encoding='utf-8'))
     demo.update(
         etiquetas={'periodos': PERIODOS, 'segmentos': SEGMENTOS, 'empleos': EMPLEOS},
+        campos_formulario={campo: {'etiqueta': ENTRADAS_AMPLIADAS[campo], 'ejemplo': EJEMPLO_AMPLIADO[campo],
+                                   'importe': campo in IMPORTES, 'vehiculo': campo in DATOS_VEHICULO}
+                           for campo in servicio.campos_ampliados},
+        ficha_modelo=servicio.ficha,
+        ejemplo_solicitud=ENTRADA_EJEMPLO,
+        referencias_explicacion=servicio.referencias_explicacion,
+        etiquetas_metricas=ETIQUETAS_METRICAS,
         tendencias={},
     )
     for periodo, grupos in demo['periodos'].items():
@@ -37,6 +73,7 @@ def main():
         encoding='utf-8',
     )
     print(ruta_web)
+    print(exportar_autonomo())
 
 
 if __name__ == '__main__':

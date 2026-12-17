@@ -1,16 +1,137 @@
 # Invoicia · Créditos vehiculares · reto UPC
 
 Invoicia se puede abrir en GitHub Pages y ejecutar localmente con Python y Dash.
-La versión de GitHub Pages muestra la cartera histórica y usa el modelo de la
-comparación para evaluar casos de ejemplo. En Dash, el modo local sin argumentos
-usa los CSV originales y muestra **Modelo pendiente** en el formulario. Con
-`--modelo` activa la estimación.
+La aplicación abre **Cartera** y **Calificar solicitud**. Por defecto, `app.py`
+verifica las huellas del archivo de entrenamiento y de los parámetros antes de
+cargar el modelo seleccionado. Para consultar solo la cartera y validar campos
+sin un modelo local se puede ejecutar `app.py --boceto`. La versión HTML usa
+las mismas transformaciones y parámetros. Ninguna vista guarda solicitudes.
 
-La interfaz tiene dos vistas dirigidas a riesgo y ventas: **Dashboard** y
-**Evaluar solicitud**. Los filtros y la descarga de segmentos funcionan con el
-histórico real. La evaluación no guarda solicitudes. La demo con `--modelo` usa el modelo de la comparación. La calidad de datos,
-preparación, entrenamiento y validación se documentan y ejecutan fuera de la
-interfaz, en los scripts y artefactos del proyecto.
+## Modelo activo · Ensamble con proveedor
+
+[Probar Invoicia en GitHub Pages](https://bobovro.github.io/Invoicia/#solicitud) · [Abrir el análisis final](notebooks/UPC_03_Ajuste_Final_Invoicia.ipynb)
+
+En **Calificar solicitud → Cargar ejemplo → Calcular riesgo** el caso de demostración obtiene 32,78 % de riesgo con el umbral de 19,54 %. La simulación usa 21 campos, incluido el proveedor opcional. Los códigos desconocidos o con menos de 30 operaciones de ajuste reciben la media global. La publicación contiene tasas agregadas suavizadas por sucursal y proveedor, árboles y estadísticas de cartera. Los CSV y las predicciones individuales quedan fuera del repositorio.
+
+| Métrica en octubre de 2018 | Referencia de 20 campos | Versión activa |
+| --- | ---: | ---: |
+| Sensibilidad | 63,19 % | 63,67 % |
+| Precisión | 31,63 % | 31,97 % |
+| Exactitud | 59,22 % | 59,60 % |
+| F1 | 0,4215 | 0,4257 |
+| ROC AUC | 0,6470 | 0,6495 |
+| Precisión promedio (AP) | 0,3460 | 0,3492 |
+| Brier, menor es mejor | 0,17248 | 0,17226 |
+| Impagos detectados | 14.615 | 14.726 |
+| Falsas alertas | 31.595 | 31.332 |
+| Riesgo promedio estimado | 20,02 % | 19,92 % |
+
+El ensamble promedia LightGBM, CatBoost, XGBoost e HistGradientBoosting. Se probaron seis configuraciones con datos del reto, variando los pesos de clase y el suavizado de las tasas del proveedor. La elegida usa peso de clase 1 y un peso equivalente a 35 observaciones para el promedio global. La tasa de cada fila de entrenamiento se calcula excluyendo su pliegue. El ajuste termina el 15 de septiembre. Del 25 al 30 se elige el umbral que maximiza la menor mejora en sensibilidad, precisión, F1 y exactitud. Se compara el Brier entre las variantes que mantienen o mejoran estas cuatro métricas, AUC, AP y precisión al revisar el 20 % de mayor riesgo. El corte alternativo de 17,53 % alcanzó 70,72 % de sensibilidad y 30,59 % de precisión en octubre con 5.778 falsas alertas adicionales.
+
+En octubre hubo 23.130 impagos entre 98.364 desembolsos (23,51 %). El modelo subestimó la tasa en 3,59 puntos porcentuales. Octubre ya se había estudiado y noviembre carece de etiquetas. Se desconoce cuándo podía consultarse cada resultado de pago. Antes de considerar cualquier uso fuera de la simulación debe revisarse ese desfase, la calibración y el posible efecto geográfico del proveedor y de la sucursal.
+
+### Reproducir la versión activa en VS Code
+
+Con Python 3.11 o posterior y ambos CSV en la raíz, ejecuta en PowerShell
+
+```powershell
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements-avanzado.txt
+.venv/Scripts/python.exe entrenar_final.py
+.venv/Scripts/python.exe app.py --port 8052
+```
+
+Para comparar sin activar, usa `entrenar_final.py --solo-comparar`. El entrenamiento reproduce las seis variantes desde `credito/parametros_v6.json` y verifica la inferencia contra los 98.364 casos de octubre. La referencia de 20 campos se reproduce con `entrenar_avanzado.py`. Los entrenamientos anteriores pueden sustituir la versión activa si se ejecutan sin su opción de solo comparación.
+
+- [01 · Indicadores por operación](notebooks/UPC_01_Variables_Equipo_Colab.ipynb)
+- [02 · Comparación de variables](notebooks/UPC_02_Comparacion_Variables_Equipo.ipynb)
+- [03 · Ajuste de pesos, selección de umbral y evaluación](notebooks/UPC_03_Ajuste_Final_Invoicia.ipynb)
+
+## Referencia de 20 campos · Ensamble de cuatro clasificadores
+
+El [notebook de optimización](notebooks/UPC_Optimizacion_Avanzada_Invoicia.ipynb) reproduce la selección y compara las métricas. Los otros notebooks conservan la exploración y los modelos de referencia.
+
+El ensamble promedia las probabilidades de LightGBM, CatBoost, XGBoost e HistGradientBoosting. Usa 20 datos de entrada. Incluye saldo primario, antigüedad media de las cuentas, cuentas secundarias totales y vencidas y sucursal. Cuando falta la sucursal se usa la media histórica del ajuste. No se usa el identificador del cliente. La tasa de la sucursal se suaviza hacia la media del entrenamiento con peso equivalente a 300 créditos. Para cada fila de entrenamiento se excluye su partición mediante cinco pliegues. En períodos posteriores se reutilizan solo los valores aprendidos hasta el 15 de septiembre.
+
+Se probaron 25 configuraciones por familia con Optuna, se revalidaron las cuatro mejores de cada una en la semana siguiente y se compararon especialistas por puntaje, variantes sin sucursal y promedios. Se ordenaron por AUC + AP − 4 × Brier, una puntuación experimental. Las alternativas de calibración isotónica y sigmoide empeoraron el Brier del ensamble en el control de septiembre. Para activar el candidato se exigió mejorar Brier sin retroceder en AUC ni en precisión del 20 % superior en ese control. El corte de 19,66 % maximiza F1 con sensibilidad mínima de 67 % del 25 al 30 de septiembre. No garantiza esa sensibilidad en otros meses.
+
+### Octubre de 2018 · 98.364 desembolsos observados
+
+| Métrica | Modelo de 15 campos | Ensamble |
+| --- | ---: | ---: |
+| Exactitud | 58,37 % | 59,22 % |
+| Precisión | 30,65 % | 31,63 % |
+| Sensibilidad | 61,04 % | 63,19 % |
+| F1 | 0,4081 | 0,4215 |
+| ROC AUC | 0,6275 | 0,6470 |
+| AP | 0,3266 | 0,3460 |
+| Brier | 0,17422 | 0,17248 |
+| Aciertos entre 19.672 alertas | 6.838 | 7.335 |
+| Precisión a ese cupo | 34,76 % | 37,29 % |
+| Riesgo promedio estimado | 20,64 % | 20,02 % |
+
+El incumplimiento observado fue 23,51 %. A pesar del mejor Brier, el ensamble subestimó la frecuencia media en 3,50 puntos porcentuales. Sin sucursal el AUC fue 0,6305. Hay que evaluar los posibles efectos geográficos, el desfase de las etiquetas y la estabilidad temporal antes de usar el modelo fuera de la demostración. La tasa histórica por sucursal forma parte de los parámetros exportados. Revisar su distribución antes de cualquier publicación.
+
+### Reproducción en Windows
+
+Desde el entorno del proyecto, con los CSV en la raíz, ejecutar
+
+```powershell
+.venv/Scripts/python.exe -m pip install -r requirements-avanzado.txt
+.venv/Scripts/python.exe entrenar_avanzado.py
+.venv/Scripts/python.exe app.py --port 8052
+```
+
+El proceso crea o reutiliza la referencia en `artifacts/previo_15_campos`, guarda los ensayos en `artifacts/avanzado`, comprueba la inferencia portable contra octubre y actualiza los parámetros activos y las dos versiones HTML. Con `--solo-comparar` deja la aplicación intacta. Con `--reusar-busqueda` reutiliza las 100 configuraciones locales. El comando clásico `comparar_modelos.py` vuelve a activar el modelo anterior. Para restaurar el último ensamble comprobado usa `entrenar_avanzado.py --activar-verificado`.
+
+## Referencia de 15 campos · Gradient Boosting con vehículo y buró
+
+El modelo seleccionado usa 15 campos. A los nueve anteriores se agregaron
+el valor del vehículo, fabricante, cuentas activas, nuevas cuentas, cuota y
+monto autorizado primario. Se codifica el fabricante por categorías. Los códigos
+minoritarios se representan con la categoría residual. Se conserva el LTV de la
+fuente y se modela su diferencia respecto al desembolso y al costo. El caso de
+ejemplo es ilustrativo. Los cambios en puntos porcentuales son contrastes con
+valores de referencia y no identifican causas.
+
+Se compararon cuatro grupos de variables y cuatro configuraciones de árboles
+con dos cortes temporales de septiembre de 2018 (1–7 y 8–15). Se entrenó cada
+corte con las fechas anteriores y se eligió el menor Brier medio. La combinación
+seleccionada usa 165 iteraciones, hasta 25 hojas, mínimo 100 registros por hoja,
+tasa de aprendizaje 0,045 y regularización L2 de 12. Tras entrenar hasta el 15,
+la calibración sigmoide del 16 al 24 empeoró el Brier en el control del 25 al 30
+(0,15720 frente a 0,15684), por lo que se conservó la probabilidad original.
+La regla de promoción exigió menor Brier y precisión igual o superior para el
+20 % de mayor riesgo. El corte por F1 se fijó en el control de septiembre.
+
+### Comparación retrospectiva en los 98.364 desembolsos de octubre de 2018
+
+| Indicador | Nueve campos | Quince campos |
+| --- | ---: | ---: |
+| Umbral por F1 | 19,72 % | 21,00 % |
+| Precisión de alertas | 29,08 % | 30,65 % |
+| Sensibilidad | 69,29 % | 61,04 % |
+| Exactitud | 53,03 % | 58,37 % |
+| F1 | 0,4096 | 0,4081 |
+| ROC AUC | 0,6180 | 0,6275 |
+| Brier | 0,17476 | 0,17422 |
+| Precisión entre los 19.672 casos de mayor riesgo | 33,36 % | 34,76 % |
+| Riesgo medio estimado | 21,16 % | 20,64 % |
+
+La tasa observada fue 23,51 %. La clasificación mejoró en precisión, pero
+detectó menos incumplimientos al usar el corte por F1. La subestimación media
+aumentó de 2,35 a 2,88 puntos porcentuales. El panel muestra la frecuencia
+observada en el decil de riesgo de octubre correspondiente, si existe.
+La comparación se limita a desembolsos históricos. Octubre ya se había explorado,
+se desconoce la disponibilidad de etiquetas en cada fecha y noviembre carece de
+etiquetas. Se requiere validación posterior antes de cualquier uso en decisiones reales.
+
+## Presentación sin conexión
+
+Abre `outputs/Invoicia.html` con doble clic. El archivo incluye Plotly, los estilos,
+los gráficos, el modelo y los agregados. Se regenera al ejecutar `exportar_pages.py`.
+No contiene los CSV ni registros individuales. Los parámetros del modelo son visibles
+para quien tenga una copia del HTML.
 
 ## Abrir y publicar con GitHub Pages
 
@@ -22,15 +143,15 @@ Si el repositorio ya publica `main` desde `/ (root)`, sube estos cambios para qu
 GitHub Pages use `index.html` como portada.
 
 ```powershell
-git add .nojekyll index.html pages/ assets/style.css exportar_pages.py README.md
-git commit -m "Publicar Invoicia en GitHub Pages"
+git add entrenar_final.py app.py index.html pages/ assets/ credito/ comparar_modelos.py exportar_pages.py entrenar_avanzado.py requirements-avanzado.txt notebooks/ tests/ README.md
+git commit -m "Actualizar entrenamiento y tablero de Invoicia"
 git push origin main
 ```
 
 Espera a que termine el despliegue de Pages en **Actions** y abre
-[Invoicia](https://bobovro.github.io/Invoicia/). Prueba **Evaluar solicitud →
-Cargar ejemplo → Revisar solicitud**. La estimación del caso de ejemplo con el
-modelo actual es 21,2 %.
+[Invoicia](https://bobovro.github.io/Invoicia/). Prueba **Calificar solicitud →
+Cargar ejemplo → Calcular riesgo**. El valor de ejemplo cambia si se actualiza
+el modelo.
 
 El archivo `pages/datos.js` contiene agregados por período y segmento,
 figuras y parámetros del modelo. Los visitantes pueden descargar ese archivo.
@@ -38,16 +159,34 @@ Los CSV originales y las predicciones individuales se mantienen en local.
 Cuando cambien el entrenamiento o las agregaciones, regenera los datos con
 `.venv/Scripts/python.exe exportar_pages.py` desde la raíz del repositorio.
 
-## Datos y notebook
+## Preguntas de negocio y notebooks
 
 Coloca `train.csv` y `test.csv` del reto en la raíz de tu copia local. El repositorio
 versiona el código, el notebook y los datos agregados y parámetros de la demo
 pública. Los CSV, las predicciones por fila y los artefactos de entrenamiento
 se guardan localmente.
 
-[Notebook de comparación](notebooks/UPC_Comparacion_Modelos_Invoicia.ipynb)
-reproduce las métricas y los gráficos con esos dos CSV. Sigue el apartado de demo
-para generar los artefactos que utiliza el formulario.
+- **Pregunta general.** Qué volumen de la cartera histórica se habría conservado
+  con distintos umbrales y qué tasa observada habría tenido. La tabla
+  **Volumen y riesgo por umbral** usa cortes fijados en septiembre y evalúa los
+  créditos desembolsados en octubre. El objetivo comercial de aumentar
+  aprobaciones requiere observar el universo de solicitudes.
+- **Riesgos.** Qué variables se asocian con el incumplimiento de primera cuota
+  y qué tan bien se puede anticipar. El modelo compara alternativas en septiembre,
+  se reajusta hasta el 15 de septiembre y se evalúa retrospectivamente en octubre.
+- **Ventas.** Qué grupos por empleo e historial, fabricante y LTV combinan volumen
+  con tasas históricas menores. Se muestran los códigos de fabricante de la fuente.
+
+El [notebook de exploración](notebooks/UPC_EDA_y_Preparacion_Invoicia.ipynb)
+incorpora el análisis de **Misión Académica (2)** y llama a las mismas reglas
+de lectura, duraciones y agregación del tablero. El
+[notebook de comparación](notebooks/UPC_Comparacion_Modelos_Invoicia.ipynb)
+incorpora las ideas de **Copia de Análisis dataset** y ejecuta el mismo módulo
+`credito/comparacion.py` que genera los artefactos de Invoicia.
+
+Para ejecutarlos en Colab, clona el repositorio actualizado, coloca los CSV en
+la carpeta del proyecto y usa esa copia del notebook. Para ejecutarlos en VS Code,
+abre el repositorio y usa un kernel con `requirements-avanzado.txt`, Matplotlib y Seaborn.
 
 ## Ejecutar en Windows / PowerShell
 
@@ -55,7 +194,9 @@ El entorno `.venv` pertenece a este proyecto. No hace falta activarlo:
 
 ```powershell
 python3 -m venv .venv
-.venv/Scripts/python.exe -m pip install -r requirements.txt
+.venv/Scripts/python.exe -m pip install -r requirements-avanzado.txt
+# En una copia nueva con ambos CSV en la raíz
+.venv/Scripts/python.exe entrenar_final.py
 .venv/Scripts/python.exe app.py
 ```
 
@@ -67,7 +208,7 @@ Abrir **http://127.0.0.1:8050**. Si el puerto está ocupado:
 
 Detener con Ctrl+C. **No es necesario entrenar para abrir el boceto.** Si `.venv`
 ya existe con las dependencias, basta con ejecutar el último comando. La app no
-entrena al abrirse ni al pulsar «Revisar solicitud».
+entrena al abrirse ni al pulsar «Calcular riesgo».
 
 Después de modificar archivos `.py`, detener la instancia anterior y volver a
 iniciar `app.py`; luego recargar el navegador con Ctrl+Shift+R. Un proceso antiguo
@@ -91,19 +232,53 @@ puede seguir sirviendo una interfaz anterior con los estilos nuevos.
 | `assets/icons/` | Iconos SVG locales; no requiere recursos de terceros. |
 | `tests/` | Comprobaciones de cálculos, preparación, filtros e inferencia. |
 
-## Demo con el modelo de la comparación
+## Regenerar la referencia anterior de 15 campos y el tablero
 
 ```powershell
 .venv/Scripts/python.exe -m pip install -r requirements.txt
 .venv/Scripts/python.exe comparar_modelos.py
+.venv/Scripts/python.exe exportar_pages.py
 .venv/Scripts/python.exe app.py --modelo
 ```
 
 Si el entrenamiento ya generó `artifacts/modelo_comparacion.json` y
 `artifacts/evaluacion_comparacion.json`, basta con el último comando. En
-**Evaluar solicitud**, pulsa **Cargar ejemplo** y **Revisar solicitud**.
-El inicio con `--modelo` comprueba el CSV y la correspondencia entre el modelo y el informe. Los parámetros se guardan en JSON y se evalúan con NumPy. `comparar_modelos.py` elige por Brier en septiembre y reporta
-octubre como evaluación retrospectiva. Los umbrales son didácticos.
+**Calificar solicitud**, pulsa **Cargar ejemplo** y **Calcular riesgo**.
+Abre **Cómo funciona el modelo**, debajo del formulario, para consultar las
+variables, la validación y el cambio de precisión del modelo activo.
+El resultado compara el riesgo estimado con el umbral fijado por F1 en
+septiembre, muestra la clasificación simulada y detalla las entradas y las
+métricas retrospectivas de octubre. Las comparaciones cambian un dato o un grupo
+de datos por una referencia ilustrativa y expresan el cambio en puntos porcentuales.
+El inicio con `--modelo` comprueba el CSV y la correspondencia entre el modelo y
+el informe. Los parámetros se exportan una vez y la inferencia usa NumPy en Dash
+y JavaScript en GitHub Pages. Los candidatos adicionales distinguen los códigos
+de buró sin calificación y evalúan consultas, duración del historial y monto a
+desembolsar. Los umbrales del tablero son escenarios académicos.
+
+### Referencia anterior de nueve campos
+
+Como referencia, se comparan ocho variantes de Gradient Boosting. Mantiene una
+familia con siete campos y añade otra con cuentas primarias totales, cuentas
+primarias vencidas y su proporción. Los hiperparámetros se comparan por AP del
+1 al 15 de septiembre con modelos entrenados en agosto.
+
+Se reajusta el candidato con datos hasta el 15 de septiembre. Se estima la
+calibración sigmoide del 16 al 24 y se comprueba por Brier del 25 al 30.
+El modelo ajustado se conecta a Invoicia si mejora el Brier o la precisión entre
+el 20 % de mayor riesgo en ese control y mantiene al menos el valor de la otra
+métrica. El umbral de alerta se determina por F1 en el mismo control.
+Octubre aporta métricas retrospectivas, y el protocolo original se conserva como
+referencia en las tablas de comparación.
+
+Para reproducir el notebook en el kernel local de VS Code:
+
+```powershell
+.venv/Scripts/python.exe -m pip install matplotlib seaborn ipykernel
+```
+
+Selecciona `.venv` como kernel de
+[UPC_Comparacion_Modelos_Invoicia.ipynb](notebooks/UPC_Comparacion_Modelos_Invoicia.ipynb).
 
 ## Publicar la demo en Render
 
@@ -140,8 +315,8 @@ el modelo con solicitudes de ejemplo.
    completo de `artifacts/invoicia_demo.json`. Puedes copiarlo al portapapeles con
    `Get-Content -Raw -Encoding UTF8 .\artifacts\invoicia_demo.json | Set-Clipboard`.
 5. Pulsa **Deploy Web Service**. Cuando aparezca como **Live**, abre el enlace
-   `onrender.com`, cambia el filtro del tablero y prueba **Cargar ejemplo → Revisar
-   solicitud**. Comparte ese enlace.
+   `onrender.com`, cambia el filtro del tablero y prueba **Cargar ejemplo → Calcular
+   riesgo**. Comparte ese enlace.
 
 La instancia gratuita se suspende tras 15 minutos sin tráfico y se reanuda cuando
 alguien abre el enlace. Consulta la [guía de Render](https://render.com/docs/free).
@@ -167,24 +342,6 @@ previo. Verifica la huella del CSV y reutiliza la preparación guardada. Está
 desconectado de `app.py` deliberadamente. No basta con tener un archivo de modelo
 para considerarlo validado o listo para usar.
 
-Orden recomendado para el siguiente trabajo:
-
-1. Confirmar preguntas de negocio, definición del resultado y variables disponibles
-   antes del desembolso. Los cuatro campos actuales son una selección provisional.
-2. Revisar calidad, distribución, faltantes y valores especiales; acordar reglas
-   reproducibles sin modificar los CSV originales.
-3. Diseñar la validación y separar los datos **antes de ajustar** imputaciones,
-   escalas o modelos. `test.csv` ya es otro período y no tiene la respuesta.
-4. Comparar candidatos con una referencia sencilla, revisar discriminación,
-   calibración y utilidad para el equipo. Registrar limitaciones y versiones.
-5. Congelar el modelo y sus transformaciones, conectar un `ServicioEvaluacion` y
-   probar el recorrido completo. El entrenamiento ocurre fuera de la interfaz;
-   el formulario solo ejecutará inferencia.
-
-Los límites actuales del formulario (LTV 0–100, puntaje 0–890, mora 0–20) son
-reglas provisionales de captura de este prototipo, no una política crediticia.
-Revisarlos al fijar el contrato y la selección final de variables.
-
 ## Datos y preparación
 
 Los archivos originales no se modifican ni se mezclan con etiquetas inventadas.
@@ -196,8 +353,7 @@ El modelo inicial usa LTV, puntaje del buró, empleo y cuentas con mora en los s
 meses previos. Se añade un indicador de ausencia de historial. Los ceros del puntaje
 se conservan; el empleo vacío se representa como `Sin dato`. La mediana para imputar
 y la media y desviación para escalar se ajustan exclusivamente con entrenamiento.
-El número de cuentas con mora se transforma con `log(1+x)`. Los códigos identificadores
-y el indicador de móvil constante no entran al modelo.
+El número de cuentas con mora se transforma con `log(1+x)`. El identificador individual y el indicador de móvil constante se excluyen.
 
 LTV no coincide exactamente con `100 * DISBURSED_AMOUNT / ASSET_COST` en estos
 datos. Se conserva el valor original; hace falta confirmar su definición antes de
@@ -272,10 +428,9 @@ completo. Son salidas de análisis, no un reporte académico redactado.
 ## Pendientes del reto
 
 - Acordar y sustentar preguntas de negocio con el equipo.
-- Ampliar y documentar la selección de variables y las comparaciones de modelos.
 - Investigar la calibración sin reutilizar octubre para ajustar y evaluar el mismo cambio.
 - Evaluar utilidad para ventas con las limitaciones de los datos disponibles.
-- Completar la inspección visual en escritorio y móvil y las pruebas de uso.
+- Completar pruebas de uso con los equipos de ventas y riesgos.
 - Desplegar en un ambiente de pruebas en la nube. El código expone `app:server`;
   en Linux se puede iniciar con `gunicorn app:server --bind 0.0.0.0:8050`.
   Antes de publicar debe revisarse qué datos pueden distribuirse con la aplicación.

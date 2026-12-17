@@ -6,6 +6,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
+from credito.analitica import SEGMENTOS, agrupar_historico
 from credito.datos import MORA, ROOT, TARGET, cargar_datos, dividir_por_mes
 from credito.modelos import Modelo, Preparador
 from credito.servicios import ResultadoEvaluacion, ServicioBoceto, ServicioModeloLocal, SolicitudCredito, validar_solicitud
@@ -41,7 +42,7 @@ class IntegracionTests(unittest.TestCase):
     def test_indicadores_en_todos_los_filtros(self):
         for periodo in ['todos','2018-08','2018-09','2018-10']:
             esperado = self.train if periodo=='todos' else self.train.loc[self.train.MES.eq(periodo)]
-            for segmento in ['LTV','Empleo','Historial','Mora']:
+            for segmento in SEGMENTOS:
                 with self.subTest(periodo=periodo,segmento=segmento):
                     cards,fig,_,filas = resumen_historico(self.train,periodo,segmento)
                     self.assertEqual(cards[0].children[1].children,numero(len(esperado)))
@@ -49,6 +50,11 @@ class IntegracionTests(unittest.TestCase):
                     self.assertEqual(cards[2].children[1].children,porcentaje(esperado[TARGET].mean()))
                     self.assertEqual(sum(int(str(f.children[1].children).replace('.','')) for f in filas),len(esperado))
                     self.assertTrue(len(fig.data[0].x)>0)
+
+    def test_buro_distingue_codigos_sin_calificacion(self):
+        _, tabla = agrupar_historico(self.train, 'todos', 'Historial')
+        self.assertEqual(tabla.loc['Sin historial de buró', 'n'], self.train.PERFORM_CNS_SCORE.eq(0).sum())
+        self.assertEqual(tabla.loc['No calificado', 'n'], self.train.PERFORM_CNS_SCORE.between(11, 18).sum())
 
     def formulario(self, values, changed='evaluar.n_clicks'):
         keys = [('evaluar','n_clicks'),('ltv','value'),('puntaje','value'),('empleo','value'),('mora','value'),('historial','value')]
@@ -167,6 +173,14 @@ class IntegracionTests(unittest.TestCase):
                 validar_solicitud(valor,650,'Salaried',1)
         with self.assertRaises(ValueError):
             validar_solicitud(82,650,'Salaried',-1)
+
+    def test_clasificacion_simulada_en_el_umbral(self):
+        aceptado = ResultadoEvaluacion('estimado', 'Prueba', .19, umbral=.20, bajo_umbral=True)
+        self.assertTrue(aceptado.bajo_umbral)
+        alerta = ResultadoEvaluacion('estimado', 'Prueba', .20, umbral=.20, bajo_umbral=False)
+        self.assertFalse(alerta.bajo_umbral)
+        with self.assertRaises(ValueError):
+            ResultadoEvaluacion('estimado', 'Prueba', .20, umbral=.20, bajo_umbral=True)
 
 
 if __name__ == '__main__':

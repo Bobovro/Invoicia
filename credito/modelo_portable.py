@@ -4,6 +4,7 @@ from hashlib import file_digest
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from .datos import entradas_modelo
 from .modelos import sigmoid
@@ -42,6 +43,8 @@ def exportar_parametros(pipeline):
         'media': escala.mean_.tolist(), 'escala': escala.scale_.tolist(),
         'empleos': prep.named_transformers_['empleo'].categories_[0].tolist(),
     }
+    if hasattr(pipeline, 'calibracion_portable_'):
+        parametros['calibracion'] = pipeline.calibracion_portable_
     if tipo == 'HistGradientBoostingClassifier':
         parametros['base'] = float(modelo._baseline_prediction.item())
         parametros['arboles'] = [_arbol_boosting(predictor[0]) for predictor in modelo._predictors]
@@ -71,8 +74,53 @@ def _recorrer(datos, arbol):
     return valor[hojas]
 
 
+def logits_probabilidad(probabilidad):
+    p = np.clip(probabilidad, 1e-12, 1 - 1e-12)
+    return np.log(p) - np.log1p(-p)
+
+
+def calibrar_probabilidad(probabilidad, calibracion):
+    if calibracion is None:
+        return probabilidad
+    return sigmoid(calibracion['intercepto'] + calibracion['pendiente'] * logits_probabilidad(probabilidad))
+
+
+def predecir_avanzado(params, frame):
+    from .variables_avanzadas import SUCURSAL, aplicar_sucursal, matriz
+    x = matriz(frame, params['originales'])
+    if params['sucursales']:
+        x['TASA_SUCURSAL'] = aplicar_sucursal(frame[SUCURSAL], params['sucursales'])
+    if params.get('proveedores'):
+        ids = frame.get('SUPPLIER_ID', pd.Series(0, index=frame.index)).fillna(0)
+        x['TASA_PROVEEDOR'] = aplicar_sucursal(ids, params['proveedores'])
+    valores = x[params['columnas']].to_numpy(dtype='float32')
+    if not np.isfinite(valores).all():
+        raise ValueError('Revisa los datos financieros y del buró.')
+    predicciones = []
+    for comp in params['componentes']:
+        logits = np.full(len(frame), comp['base'], dtype=float)
+        for t in comp.get('arboles', []):
+            logits += _recorrer(valores,t)
+        for t in comp.get('simetricos', []):
+            hojas = np.zeros(len(frame),dtype=int)
+            for bit,(j,limite) in enumerate(zip(t['variable'], t['umbral'])):
+                hojas += (valores[:,j] > limite).astype(int) << bit
+            logits += np.asarray(t['valor'])[hojas]
+        p_arboles = sigmoid(logits)
+        peso = params.get('peso_positivo', 1.)
+        predicciones.append(p_arboles / (p_arboles + peso * (1 - p_arboles)))
+    p = (np.where(x.PUNTAJE_CALIFICADO.gt(0),predicciones[1],predicciones[0])
+         if params['especialistas'] else np.mean(predicciones,axis=0))
+    escala = params['calibracion']
+    if escala and 'x' in escala:
+        return np.interp(p, escala['x'], escala['y'])
+    return calibrar_probabilidad(p, escala)
+
+
 def predecir_portable(parametros, frame):
-    entrada = entradas_modelo(frame)
+    if parametros['tipo'] == 'BoostingAvanzado':
+        return predecir_avanzado(parametros, frame)
+    entrada = entradas_modelo(frame, parametros['columnas'])
     numericas = entrada[parametros['columnas']].to_numpy(float)
     numericas = np.where(np.isnan(numericas), parametros['medianas'], numericas)
     numericas = (numericas - parametros['media']) / parametros['escala']
@@ -83,7 +131,7 @@ def predecir_portable(parametros, frame):
         logits = np.full(len(valores), parametros['base'])
         for arbol in parametros['arboles']:
             logits += _recorrer(valores, arbol)
-        return sigmoid(logits)
+        return calibrar_probabilidad(sigmoid(logits), parametros.get('calibracion'))
     if tipo in ('DecisionTreeClassifier', 'RandomForestClassifier'):
         valores = valores.astype(np.float32)
         probabilidades = np.zeros(len(valores))

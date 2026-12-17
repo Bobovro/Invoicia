@@ -1,0 +1,37 @@
+{
+  "LightGBM": {
+    "arboles": 140,
+    "profundidad": 7,
+    "tasa": 0.09530053006538675,
+    "l2": 38.593371401979326,
+    "columnas": 0.9365298955672446,
+    "minimo": 200,
+    "hojas": 20
+  },
+  "CatBoost": {
+    "arboles": 260,
+    "profundidad": 8,
+    "tasa": 0.0750094734228269,
+    "l2": 9.557516114971369,
+    "columnas": 0.6393312128572454,
+    "ruido": 1.5475816253537114
+  },
+  "XGBoost": {
+    "arboles": 220,
+    "profundidad": 7,
+    "tasa": 0.05174558199685407,
+    "l2": 18.3866369353918,
+    "columnas": 0.9527108294868798,
+    "minimo": 340,
+    "muestra": 0.85612361143434
+  },
+  "HistGradientBoosting": {
+    "arboles": 280,
+    "profundidad": 6,
+    "tasa": 0.08231351775813807,
+    "l2": 3.926103318991897,
+    "columnas": 0.9065312673510811,
+    "minimo": 320,
+    "hojas": 12
+  }
+}

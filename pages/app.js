@@ -2,6 +2,7 @@
 
 const nodo = id => document.getElementById(id);
 const demo = window.INVOICIA;
+const camposAmpliados = demo?.campos_formulario ?? {};
 const formatoNumero = new Intl.NumberFormat("es-CO", { useGrouping: "always" });
 const formatoPorcentaje = new Intl.NumberFormat("es-CO", {
   minimumFractionDigits: 1,
@@ -9,6 +10,13 @@ const formatoPorcentaje = new Intl.NumberFormat("es-CO", {
 });
 const numero = valor => formatoNumero.format(valor);
 const porcentaje = valor => formatoPorcentaje.format(100 * valor) + " %";
+const porcentajeRegla = valor => (100 * valor).toFixed(2).replace(".", ",") + " %";
+const camposBase = {
+  LTV: ["ltv", "LTV reportado"],
+  EMPLOYMENT_TYPE: ["empleo", "Tipo de empleo"],
+  PERFORM_CNS_SCORE: ["puntaje", "Puntaje de buró"],
+  DELINQUENT_ACCTS_IN_LAST_SIX_MONTHS: ["mora", "Cuentas con mora reciente"],
+};
 
 function opciones(id, etiquetas, placeholder) {
   const select = nodo(id);
@@ -29,7 +37,7 @@ function vistaActiva() {
     if (activa) enlace.setAttribute("aria-current", "page");
     else enlace.removeAttribute("aria-current");
   }
-  nodo("ruta-actual").textContent = actual === "historico" ? "Dashboard" : "Evaluar solicitud";
+  nodo("ruta-actual").textContent = actual === "historico" ? "Cartera" : "Calificar solicitud";
   window.scrollTo(0, 0);
   if (actual === "historico") dibujarGraficos();
 }
@@ -59,7 +67,40 @@ function actualizarCartera() {
   dibujarGraficos();
 }
 
+function mostrarEscenarios() {
+  const escenarios = demo.informe.escenarios_octubre ?? [];
+  if (!escenarios.length) return;
+  const filas = escenarios.map(escenario => {
+    const fila = document.createElement("tr");
+    const regla = escenario.umbral === null ? "Toda la cartera" : porcentaje(escenario.referencia) + " objetivo en septiembre";
+    const umbral = escenario.umbral === null ? "—" : porcentaje(escenario.umbral);
+    const tasa = escenario.tasa === null ? "—" : porcentaje(escenario.tasa);
+    [regla, umbral, numero(escenario.creditos), porcentaje(escenario.retencion), tasa]
+      .forEach(valor => { fila.insertCell().textContent = valor; });
+    fila.lastElementChild.className = "tasa-celda";
+    return fila;
+  });
+  nodo("tabla-escenarios").replaceChildren(...filas);
+  nodo("escenarios").hidden = false;
+}
+
+function mostrarFichaModelo() {
+  if (!demo.ficha_modelo?.length) return;
+  const filas = demo.ficha_modelo.map(([titulo, texto]) => {
+    const fila = document.createElement("div");
+    const nombre = document.createElement("dt");
+    const descripcion = document.createElement("dd");
+    nombre.textContent = titulo;
+    descripcion.textContent = texto;
+    fila.append(nombre, descripcion);
+    return fila;
+  });
+  nodo("contenido-ficha-modelo").replaceChildren(...filas);
+  nodo("ficha-modelo").hidden = false;
+}
+
 function cargarGraficos() {
+  if (window.Plotly) return;
   const script = document.createElement("script");
   script.src = "https://cdn.plot.ly/plotly-basic-4.1.1.min.js";
   script.onload = dibujarGraficos;
@@ -105,26 +146,153 @@ function exportarCSV() {
 }
 
 function limpiarResultado() {
+  nodo("espera").hidden = false;
+  nodo("referencia").hidden = nodo("medidor").hidden = true;
   nodo("probabilidad").textContent = "—";
   nodo("mensaje-resultado").textContent = "Completa los datos para revisar la solicitud.";
+  nodo("clasificacion-caso").hidden = true;
   nodo("detalle-resultado").hidden = true;
 }
 
 function actualizarHistorial() {
   const puntaje = nodo("puntaje");
-  puntaje.disabled = nodo("historial").value === "no";
-  if (puntaje.disabled) puntaje.value = 0;
-  else if (puntaje.value === "0") puntaje.value = "";
+  const estado = nodo("historial").value;
+  puntaje.disabled = estado !== "si";
+  if (puntaje.disabled) puntaje.value = estado === "no" ? 0 : 11;
+  else if (puntaje.value !== "" && puntaje.valueAsNumber < 300) puntaje.value = "";
+}
+
+function montarCamposAmpliados() {
+  const primarias = ["PRI_NO_OF_ACCTS","PRI_ACTIVE_ACCTS","PRI_OVERDUE_ACCTS","PRIMARY_INSTAL_AMT","PRI_SANCTIONED_AMOUNT","PRI_CURRENT_BALANCE"];
+  const vehiculo = ["ASSET_COST", "DISBURSED_AMOUNT", "MANUFACTURER_ID", "BRANCH_ID", "SUPPLIER_ID"];
+  const inicio = nodo("vehiculo").firstElementChild;
+  const claves = [...vehiculo, ...Object.keys(camposAmpliados).filter(k => !vehiculo.includes(k) && !primarias.includes(k)), ...primarias];
+  for (const id of claves) {
+    const campo = camposAmpliados[id];
+    if (!campo) continue;
+    const grupo = document.createElement("div");
+    grupo.className = "campo";
+    const etiqueta = document.createElement("label");
+    etiqueta.htmlFor = id;
+    etiqueta.textContent = campo.etiqueta;
+    const fabricante = id === "MANUFACTURER_ID";
+    const control = document.createElement(fabricante || id === "BRANCH_ID" || id === "SUPPLIER_ID" ? "select" : "input");
+    control.id = id;
+    if (id === "SUPPLIER_ID") {
+      control.add(new Option("Sin proveedor conocido", "0"));
+      for (const codigo of Object.keys(demo.modelo.proveedores.tasas)) {
+        control.add(new Option("Proveedor " + codigo, codigo));
+      }
+    } else if (id === "BRANCH_ID") {
+      control.add(new Option("Selecciona la sucursal", ""));
+      control.add(new Option("Sin sucursal conocida", "0"));
+      for (const codigo of Object.keys(demo.modelo.sucursales.tasas)) {
+        control.add(new Option("Sucursal " + codigo, codigo));
+      }
+    } else if (fabricante) {
+      control.add(new Option("Selecciona un código", ""));
+      for (const clave of demo.modelo.columnas.filter(k => k.startsWith("FAB_"))) {
+        control.add(new Option("Fabricante " + clave.slice(4), clave.slice(4)));
+      }
+      control.add(new Option("Otro fabricante", "999"));
+    } else {
+      control.type = "number";
+      if (id !== "PRI_CURRENT_BALANCE") control.min = vehiculo.includes(id) ? ".01" : "0";
+      control.step = campo.importe ? "any" : "1";
+      control.placeholder = "Ej. " + numero(campo.ejemplo);
+    }
+    control.required = true;
+    grupo.append(etiqueta, control);
+    if (id === "SUPPLIER_ID") {
+      const ayuda = document.createElement("small");
+      ayuda.textContent = "Si el código no aparece, usa «Sin proveedor conocido».";
+      grupo.append(ayuda);
+    }
+    if (campo.vehiculo) nodo("vehiculo").insertBefore(grupo, inicio);
+    else if (primarias.includes(id)) nodo("campos-ampliados").append(grupo);
+    else nodo("buro").append(grupo);
+  }
+  nodo("primarias").hidden = !nodo("campos-ampliados").childElementCount;
 }
 
 function cargarEjemplo() {
-  nodo("ltv").value = 82;
-  nodo("empleo").value = "Salaried";
   nodo("historial").value = "si";
-  nodo("puntaje").value = 650;
-  nodo("mora").value = 1;
+  const ejemplo = demo.ejemplo_solicitud ?? {
+    LTV: 82, EMPLOYMENT_TYPE: "Salaried", PERFORM_CNS_SCORE: 650, DELINQUENT_ACCTS_IN_LAST_SIX_MONTHS: 1,
+  };
+  for (const [campo, [id]] of Object.entries(camposBase)) nodo(id).value = ejemplo[campo];
+  for (const [id, campo] of Object.entries(camposAmpliados)) nodo(id).value = campo.ejemplo;
   actualizarHistorial();
   limpiarResultado();
+}
+
+function valorEntendido(campo, valor) {
+  if (campo === "SUPPLIER_ID" && valor === 0) return "Sin proveedor conocido";
+  if (campo === "BRANCH_ID" && valor === 0) return "Sin sucursal conocida";
+  if (campo === "MANUFACTURER_ID" && valor === 999) return "Otro fabricante";
+  if (campo === "LTV") return porcentaje(valor / 100);
+  if (campo === "EMPLOYMENT_TYPE") return demo.etiquetas.empleos[valor];
+  if (campo === "PERFORM_CNS_SCORE" && valor < 300) return valor === 0 ? "Sin historial" : "Buró sin calificación";
+  return numero(valor);
+}
+
+function mostrarDefiniciones(destino, pares) {
+  const filas = pares.map(([titulo, texto]) => {
+    const fila = document.createElement("div");
+    const etiqueta = document.createElement("dt");
+    const valor = document.createElement("dd");
+    etiqueta.textContent = titulo;
+    valor.textContent = texto;
+    fila.append(etiqueta, valor);
+    return fila;
+  });
+  nodo(destino).replaceChildren(...filas);
+}
+
+function mostrarClasificacion(solicitud, probabilidad, valores) {
+  const { umbral, ...metricas } = demo.informe.metricas_validacion ?? {};
+  const disponible = Number.isFinite(umbral);
+  for (const id of ["clasificacion-caso", "explicacion-caso", "metricas-caso"]) nodo(id).hidden = !disponible;
+  if (!disponible) return;
+
+  const cumple = probabilidad < umbral;
+  const etiqueta = cumple ? "Cumple el criterio simulado" : "Rechazado en la simulación";
+  const comparacion = cumple ? "está por debajo" : "alcanza o supera";
+  nodo("clasificacion-caso").className = "clasificacion-caso " + (cumple ? "cumple" : "fuera-criterio");
+  nodo("decision-caso").textContent = etiqueta;
+  nodo("razon-caso").textContent = "La probabilidad estimada de " + porcentajeRegla(probabilidad)
+    + " " + comparacion + " el umbral de " + porcentajeRegla(umbral) + ".";
+
+  const contrastes = [];
+  for (const referencia of demo.referencias_explicacion ?? []) {
+    if (Object.entries(referencia.valores).every(([campo, valor]) => valores[campo] === valor)) continue;
+    const variante = { ...solicitud, ampliada: { ...solicitud.ampliada } };
+    for (const [campo, valor] of Object.entries(referencia.valores)) {
+      if (Object.hasOwn(camposBase, campo)) variante[camposBase[campo][0]] = valor;
+      else variante.ampliada[campo] = valor;
+    }
+    const cambio = 100 * (probabilidad - predecirModelo(demo.modelo, variante));
+    if (Math.abs(cambio) >= .05) contrastes.push({ ...referencia, cambio });
+  }
+  contrastes.sort((a, b) => Math.abs(b.cambio) - Math.abs(a.cambio));
+  const filas = contrastes.slice(0, 3).map(({ etiqueta, referencia, cambio }) => {
+    const fila = document.createElement("tr");
+    const celda = document.createElement("th");
+    celda.scope = "row";
+    celda.textContent = etiqueta;
+    fila.append(celda);
+    fila.insertCell().textContent = referencia;
+    fila.insertCell().textContent = (cambio > 0 ? "+" : "") + cambio.toFixed(1).replace(".", ",") + " pp";
+    return fila;
+  });
+  nodo("filas-contrastes").replaceChildren(...filas);
+  nodo("tabla-contrastes").hidden = !filas.length;
+  nodo("sin-contrastes").hidden = Boolean(filas.length);
+
+  mostrarDefiniciones("lista-metricas-caso", Object.entries(demo.etiquetas_metricas ?? {})
+    .filter(([campo]) => Number.isFinite(metricas[campo]))
+    .map(([campo, titulo]) => [titulo, ["accuracy", "precision", "recall"].includes(campo)
+      ? porcentaje(metricas[campo]) : metricas[campo].toFixed(3).replace(".", ",")]));
 }
 
 function evaluar(evento) {
@@ -134,7 +302,23 @@ function evaluar(evento) {
     empleo: nodo("empleo").value,
     puntaje: nodo("puntaje").valueAsNumber,
     mora: nodo("mora").valueAsNumber,
+    ampliada: Object.fromEntries(Object.keys(camposAmpliados).map(id => [id, Number(nodo(id).value)])),
   };
+  if (solicitud.ampliada.PRI_OVERDUE_ACCTS > solicitud.ampliada.PRI_NO_OF_ACCTS) {
+    limpiarResultado();
+    nodo("mensaje-resultado").textContent = "Las cuentas primarias vencidas deben estar incluidas en el total de cuentas primarias.";
+    return;
+  }
+  if (solicitud.ampliada.PRI_ACTIVE_ACCTS > solicitud.ampliada.PRI_NO_OF_ACCTS) {
+    limpiarResultado();
+    nodo("mensaje-resultado").textContent = "El número de cuentas activas supera el total de cuentas primarias.";
+    return;
+  }
+  if (solicitud.ampliada.SEC_OVERDUE_ACCTS > solicitud.ampliada.SEC_NO_OF_ACCTS) {
+    limpiarResultado();
+    nodo("mensaje-resultado").textContent = "Las cuentas secundarias vencidas superan el total de secundarias.";
+    return;
+  }
   let probabilidad;
   try {
     probabilidad = predecirModelo(demo.modelo, solicitud);
@@ -144,31 +328,46 @@ function evaluar(evento) {
     nodo("mensaje-resultado").textContent = "El modelo no pudo calcular la estimación.";
     return;
   }
-  const campos = {
-    LTV: ["LTV", solicitud.ltv],
-    PERFORM_CNS_SCORE: ["puntaje de buró", solicitud.puntaje],
-    DELINQUENT_ACCTS_IN_LAST_SIX_MONTHS: ["cuentas con mora", solicitud.mora],
-  };
+  const valores = Object.fromEntries(Object.entries(camposBase).map(([campo, [id]]) => [campo, solicitud[id]]));
+  Object.assign(valores, solicitud.ampliada);
+  const etiquetas = Object.fromEntries(Object.entries(camposBase).map(([campo, [, titulo]]) => [campo, titulo]));
+  Object.entries(camposAmpliados).forEach(([campo, meta]) => { etiquetas[campo] = meta.etiqueta; });
   const fuera = Object.entries(demo.informe.rangos)
-    .filter(([campo, [min, max]]) => campos[campo][1] < min || campos[campo][1] > max)
-    .map(([campo]) => campos[campo][0]);
+    .filter(([campo, [min, max]]) => valores[campo] < min || valores[campo] > max)
+    .map(([campo, [min, max]]) => etiquetas[campo] + " de " + valorEntendido(campo, valores[campo])
+      + " fuera del rango observado (" + valorEntendido(campo, min) + " a " + valorEntendido(campo, max) + ").");
   nodo("probabilidad").textContent = porcentaje(probabilidad);
-  nodo("mensaje-resultado").textContent = "Estimación experimental de la primera cuota.";
-  nodo("resultado-ltv").textContent = porcentaje(solicitud.ltv / 100);
-  nodo("resultado-empleo").textContent = demo.etiquetas.empleos[solicitud.empleo];
-  nodo("resultado-puntaje").textContent = solicitud.puntaje ? numero(solicitud.puntaje) : "Sin historial";
-  nodo("resultado-mora").textContent = numero(solicitud.mora);
+  nodo("espera").hidden = true;
+  nodo("medidor").hidden = false;
+  const umbral = demo.informe.metricas_validacion.umbral;
+  nodo("nivel").style.width = (100 * probabilidad) + "%";
+  nodo("corte").style.left = (100 * umbral) + "%";
+  nodo("valor-corte").textContent = "Umbral " + porcentaje(umbral);
+  const tramo = demo.informe.calibracion_octubre?.find(t => probabilidad >= t.desde && probabilidad <= t.hasta);
+  nodo("referencia").hidden = !tramo;
+  if (tramo) nodo("grupo-historico").textContent = "De " + numero(tramo.n) + " créditos con riesgo estimado entre "
+    + porcentaje(tramo.desde) + " y " + porcentaje(tramo.hasta) + ", el " + porcentaje(tramo.real)
+    + " incumplió. El promedio estimado fue " + porcentaje(tramo.predicha) + ".";
+  mostrarDefiniciones("datos-caso", Object.entries(valores)
+    .map(([campo, valor]) => [etiquetas[campo], valorEntendido(campo, valor)]));
+  mostrarClasificacion(solicitud, probabilidad, valores);
   nodo("resultado-modelo").textContent = "Modelo: " + demo.informe.elegido;
-  nodo("resultado-aviso").textContent = "Probabilidad sin recalibración para un período posterior."
-    + (fuera.length ? " Fuera del rango observado: " + fuera.join(", ") + "." : "");
+  nodo("resultado-aviso").hidden = !fuera.length;
+  nodo("resultado-aviso").textContent = fuera.join(" ");
   nodo("detalle-resultado").hidden = false;
-  if (matchMedia("(max-width: 760px)").matches) nodo("resultado").scrollIntoView({ block: "nearest" });
+  const y = nodo("resultado").getBoundingClientRect().top;
+  if (y < 0 || y > innerHeight * .55) nodo("resultado").scrollIntoView({ block: "start" });
 }
 
 if (demo?.version === 1) {
   opciones("periodo", demo.etiquetas.periodos);
   opciones("segmento", demo.etiquetas.segmentos);
   opciones("empleo", demo.etiquetas.empleos, "Selecciona una opción");
+  nodo("nombre-algoritmo").textContent = demo.modelo.nombre ?? "Gradient Boosting";
+  nodo("calibracion-modelo").textContent = demo.ficha_modelo?.find(t => t[0] === "Calibración de octubre")?.[1] ?? "";
+  montarCamposAmpliados();
+  mostrarEscenarios();
+  mostrarFichaModelo();
   nodo("periodo").addEventListener("change", actualizarCartera);
   nodo("segmento").addEventListener("change", actualizarCartera);
   nodo("exportar").addEventListener("click", exportarCSV);

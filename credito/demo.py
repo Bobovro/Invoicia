@@ -28,8 +28,11 @@ def exportar_demo(carpeta=ROOT):
         'periodos': periodos,
         'mensual': tendencia_mensual(train).to_dict(orient='split'),
         'modelo': servicio.modelo,
-        'informe': {campo: servicio.informe[campo] for campo in ('elegido', 'rangos')},
+        'informe': {campo: servicio.informe[campo] for campo in (
+            'elegido', 'calibracion_octubre', 'rangos', 'escenarios_octubre', 'revision_20_octubre', 'protocolo_activo', 'referencia_activa', 'alternativas_octubre')
+                    if campo in servicio.informe},
     }
+    demo['informe']['metricas_validacion'] = servicio.metricas_validacion
     contenido = json.dumps(demo, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
     ruta = carpeta / 'artifacts' / 'invoicia_demo.json'
     ruta.write_text(contenido, encoding='utf-8')
