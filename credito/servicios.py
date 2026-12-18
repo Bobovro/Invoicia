@@ -26,6 +26,27 @@ ETIQUETAS_ENTRADA = {'LTV': 'LTV reportado', 'PERFORM_CNS_SCORE': 'Puntaje de bu
                      'EMPLOYMENT_TYPE': 'Tipo de empleo', MORA: 'Cuentas con mora reciente', **ENTRADAS_AMPLIADAS}
 ENTRADA_EJEMPLO = {'LTV': 82, 'EMPLOYMENT_TYPE': 'Salaried', 'PERFORM_CNS_SCORE': 650,
                    MORA: 1, **EJEMPLO_AMPLIADO}
+EJEMPLOS_SOLICITUD = (
+    ('Revisión prioritaria', ENTRADA_EJEMPLO),
+    ('Sin alerta: financiamiento bajo', ENTRADA_EJEMPLO | {
+        'LTV': 50, MONTO: 35000, 'PERFORM_CNS_SCORE': 820, MORA: 0,
+        CONSULTAS: 0, VENCIDAS_PRIMARIAS: 0, NUEVAS: 0,
+    }),
+    ('Sin alerta: buen historial', ENTRADA_EJEMPLO | {
+        'LTV': 65, MONTO: 45500, 'PERFORM_CNS_SCORE': 750, MORA: 0,
+        CONSULTAS: 0, VENCIDAS_PRIMARIAS: 0,
+    }),
+    ('Revisión prioritaria: mora reciente', ENTRADA_EJEMPLO | {
+        'LTV': 90, MONTO: 63000, 'PERFORM_CNS_SCORE': 450, MORA: 3,
+        CONSULTAS: 4, VENCIDAS_PRIMARIAS: 2, NUEVAS: 3,
+    }),
+)
+
+
+def ejemplo_solicitud(clics):
+    return EJEMPLOS_SOLICITUD[(max(1, clics or 0) - 1) % len(EJEMPLOS_SOLICITUD)]
+
+
 ENTRADA_REFERENCIA = ENTRADA_EJEMPLO | {
     'LTV': 70, 'PERFORM_CNS_SCORE': 700, MORA: 0, CONSULTAS: 0, VENCIDAS_PRIMARIAS: 0,
 }

@@ -8,7 +8,7 @@ from credito.respuestas import prioridades, curva
 from credito.analitica import PERIODOS, SEGMENTOS, resumen_historico, cruce_comercial
 from credito.datos import EMPLEOS, ROOT
 from credito.demo import cargar_demo, exportar_demo
-from credito.servicios import ENTRADAS_AMPLIADAS, IMPORTES, DATOS_VEHICULO, EJEMPLO_AMPLIADO, ENTRADA_EJEMPLO, ETIQUETAS_METRICAS
+from credito.servicios import ENTRADAS_AMPLIADAS, IMPORTES, DATOS_VEHICULO, EJEMPLO_AMPLIADO, ENTRADA_EJEMPLO, EJEMPLOS_SOLICITUD, ETIQUETAS_METRICAS
 
 
 def figura_web(figura):
@@ -60,6 +60,7 @@ def main():
                            for campo in servicio.campos_ampliados},
         ficha_modelo=servicio.ficha,
         ejemplo_solicitud=ENTRADA_EJEMPLO,
+        ejemplos_solicitud=EJEMPLOS_SOLICITUD,
         referencias_explicacion=servicio.referencias_explicacion,
         etiquetas_metricas=ETIQUETAS_METRICAS,
         tendencias={},

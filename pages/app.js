@@ -343,15 +343,21 @@ function montarCamposAmpliados() {
   nodo("primarias").hidden = !nodo("campos-ampliados").childElementCount;
 }
 
+let indiceEjemplo = 0;
+
 function cargarEjemplo() {
   nodo("historial").value = "si";
-  const ejemplo = demo.ejemplo_solicitud ?? {
+  const [nombre, caso] = demo.ejemplos_solicitud[indiceEjemplo];
+  const ejemplo = caso ?? {
     LTV: 82, EMPLOYMENT_TYPE: "Salaried", PERFORM_CNS_SCORE: 650, DELINQUENT_ACCTS_IN_LAST_SIX_MONTHS: 1,
   };
   for (const [campo, [id]] of Object.entries(camposBase)) nodo(id).value = ejemplo[campo];
-  for (const [id, campo] of Object.entries(camposAmpliados)) nodo(id).value = campo.ejemplo;
+  for (const [id, campo] of Object.entries(camposAmpliados)) nodo(id).value = ejemplo[id] ?? campo.ejemplo;
   actualizarHistorial();
   limpiarResultado();
+  const boton = nodo("ejemplo");
+  boton.lastChild.textContent = ` ${indiceEjemplo + 1}/4 - ${nombre} | Siguiente`;
+  indiceEjemplo = (indiceEjemplo + 1) % demo.ejemplos_solicitud.length;
 }
 
 function valorEntendido(campo, valor) {

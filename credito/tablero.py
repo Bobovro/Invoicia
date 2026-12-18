@@ -9,7 +9,7 @@ from .datos import (CONSULTAS, CUENTAS_PRIMARIAS, EMPLEOS, HISTORIAL_MESES, MONT
                     VENCIDAS_PRIMARIAS, cargar_datos)
 from .datos import ACTIVAS, COSTO, CUOTA, FABRICANTE, LIMITE, NUEVAS, CODIGOS_FABRICANTE
 from .variables_avanzadas import SALDO, SUCURSAL, EDAD_CUENTAS, SECUNDARIAS, VENCIDAS_SEC
-from .servicios import (PROVEEDOR, ENTRADAS_AMPLIADAS, DATOS_VEHICULO, IMPORTES, EJEMPLO_AMPLIADO, ETIQUETAS_METRICAS, ServicioBoceto, ServicioEvaluacion,
+from .servicios import (PROVEEDOR, ENTRADAS_AMPLIADAS, DATOS_VEHICULO, IMPORTES, EJEMPLO_AMPLIADO, EJEMPLOS_SOLICITUD, ejemplo_solicitud, ETIQUETAS_METRICAS, ServicioBoceto, ServicioEvaluacion,
                         SolicitudCredito, valor_entendido)
 
 VISTAS = {'historico': 'Cartera', 'solicitud': 'Evaluar solicitud'}
@@ -240,7 +240,7 @@ def vista_solicitud(boceto, campos_ampliados=(), ficha=(), sucursales=None, algo
 
     return html.Div([
         cabecera('Evaluar solicitud', '¿Qué probabilidad tiene un cliente de incumplir el pago de su primera cuota?',
-                 html.Button([icono('reiniciar'), 'Cargar ejemplo'], id='ejemplo', n_clicks=0, className='boton secundario')),
+                 html.Button([icono('reiniciar'), 'Cargar ejemplo 1 de 4'], id='ejemplo', n_clicks=0, className='boton secundario')),
         html.P('Modo sin modelo. Solo se revisan los campos.', className='nota-boceto') if boceto else None,
         html.Div([
             html.Article([
@@ -413,14 +413,21 @@ def crear_app(carpeta=ROOT, servicio: ServicioEvaluacion | None = None, *, histo
     @app.callback(Output('ltv', 'value'), Output('empleo', 'value'), Output('mora', 'value'),
                   Output('historial', 'value'), *[Output(c, 'value') for c in campos_ampliados],
                   Input('ejemplo', 'n_clicks'), prevent_initial_call=True)
-    def ejemplo(_):
-        return 82, 'Salaried', 1, 'si', *(EJEMPLO_AMPLIADO[c] for c in campos_ampliados)
+    def ejemplo(clics):
+        _, datos = ejemplo_solicitud(clics)
+        return datos['LTV'], datos['EMPLOYMENT_TYPE'], datos['DELINQUENT_ACCTS_IN_LAST_SIX_MONTHS'], 'si', *(datos[c] for c in campos_ampliados)
+
+    @app.callback(Output('ejemplo', 'children'), Input('ejemplo', 'n_clicks'), prevent_initial_call=True)
+    def indicar_ejemplo(clics):
+        nombre, _ = ejemplo_solicitud(clics)
+        numero = (clics - 1) % len(EJEMPLOS_SOLICITUD) + 1
+        return [icono('reiniciar'), f'{numero}/4 - {nombre} | Siguiente']
 
     @app.callback(Output('puntaje', 'value'), Output('puntaje', 'disabled'), Input('historial', 'value'),
                   Input('ejemplo', 'n_clicks'), State('puntaje', 'value'))
-    def historial(estado, _, actual):
+    def historial(estado, clics, actual):
         if ctx.triggered_id == 'ejemplo':
-            return 650, False
+            return ejemplo_solicitud(clics)[1]['PERFORM_CNS_SCORE'], False
         if estado == 'no':
             return 0, True
         if estado == 'no-calificado':
