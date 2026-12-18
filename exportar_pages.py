@@ -3,7 +3,9 @@ import json
 import base64
 import re
 
-from credito.analitica import PERIODOS, SEGMENTOS, resumen_historico
+from credito.negocio import presentar
+from credito.respuestas import prioridades, curva
+from credito.analitica import PERIODOS, SEGMENTOS, resumen_historico, cruce_comercial
 from credito.datos import EMPLEOS, ROOT
 from credito.demo import cargar_demo, exportar_demo
 from credito.servicios import ENTRADAS_AMPLIADAS, IMPORTES, DATOS_VEHICULO, EJEMPLO_AMPLIADO, ENTRADA_EJEMPLO, ETIQUETAS_METRICAS
@@ -45,7 +47,13 @@ def main():
     ruta_demo = exportar_demo()
     historico, servicio = cargar_demo(ruta_demo)
     demo = json.loads(ruta_demo.read_text(encoding='utf-8'))
+    if 'negocio' in demo['informe']:
+        demo['riesgos'] = presentar(demo['informe'].pop('negocio'))
+        riesgo = demo['riesgos']
+        demo['curva_neutra'] = figura_web(curva(riesgo['puntos'], None))
+        demo['curvas'] = [figura_web(curva(riesgo['puntos'], i)) for i in range(len(riesgo['reglas']))]
     demo.update(
+        prioridades={periodo: prioridades(historico, periodo) for periodo in PERIODOS},
         etiquetas={'periodos': PERIODOS, 'segmentos': SEGMENTOS, 'empleos': EMPLEOS},
         campos_formulario={campo: {'etiqueta': ENTRADAS_AMPLIADAS[campo], 'ejemplo': EJEMPLO_AMPLIADO[campo],
                                    'importe': campo in IMPORTES, 'vehiculo': campo in DATOS_VEHICULO}
@@ -60,6 +68,10 @@ def main():
         for segmento, datos in grupos.items():
             _, barras, tendencia, _ = resumen_historico(None, periodo, segmento, historico=historico)
             datos['grafico'] = figura_web(barras)
+            indicadores, tabla, _ = historico(periodo, segmento)
+            cruce, nota = cruce_comercial(tabla, indicadores['tasa'])
+            datos['cruce'] = figura_web(cruce)
+            datos['nota'] = nota
             if periodo not in demo['tendencias']:
                 tendencia.update_layout(margin={'l': 42, 'r': 26})
                 tendencia.update_xaxes(range=[-.18, len(tendencia.data[0].x) - 1 + .18])

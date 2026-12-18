@@ -1,17 +1,44 @@
 # Invoicia · Créditos vehiculares · reto UPC
 
 Invoicia se puede abrir en GitHub Pages y ejecutar localmente con Python y Dash.
-La aplicación abre **Cartera** y **Calificar solicitud**. Por defecto, `app.py`
+La aplicación ofrece **Cartera** y **Evaluar solicitud**. Por defecto, `app.py`
 verifica las huellas del archivo de entrenamiento y de los parámetros antes de
 cargar el modelo seleccionado. Para consultar solo la cartera y validar campos
 sin un modelo local se puede ejecutar `app.py --boceto`. La versión HTML usa
 las mismas transformaciones y parámetros. Ninguna vista guarda solicitudes.
 
+## Cómo leer el tablero
+
+- **Cartera** compara la participación de cada segmento en el monto desembolsado con su tasa de incumplimiento. El monto es la suma de `DISBURSED_AMOUNT` y el ticket es su media por crédito. Se conservan las unidades originales. Los tramos de monto y valor del vehículo son agrupaciones descriptivas fijas, no criterios de crédito. La evolución mensual siempre muestra agosto, septiembre y octubre.
+- **Simulación de cartera** compara nueve reglas sobre los mismos desembolsos de octubre. La tasa sin alerta divide los impagos sin alerta entre los créditos sin alerta. El porcentaje monetario usa el monto total de octubre como denominador. El 20 % se calcula ordenando el lote, con desempate por orden de entrada. La precisión es indefinida si no hay alertas. Cambiar el escenario no modifica el formulario.
+- **Evaluar solicitud** compara el riesgo individual con el corte validado en septiembre. «Revisión prioritaria» y «Sin alerta del modelo» orientan al analista. La muestra excluye solicitudes rechazadas y no demuestra un incremento de aprobaciones.
+
+### Cómo leer los escenarios y la calibración
+
+En **Cartera** ingresa el máximo de impago tolerado entre los créditos sin alerta. El 17 % inicial es un ejemplo editable. Entre los escenarios disponibles se destaca el de mayor número de créditos sin alerta que habría respetado ese límite en octubre, excluyendo el corte ajustado con el propio octubre. La comparación utiliza los recuentos exactos antes de redondear. Si ninguno cumple, se informa sin proponer una alternativa por encima del límite. La comparación manual del desplegable no modifica el cálculo principal.
+
+El **límite de cartera** es la proporción de impagos que se tolera en el grupo. El **umbral individual** indica a partir de qué riesgo estimado se envía una solicitud a revisión. El porcentaje de septiembre corresponde al volumen sin alerta buscado al fijar ese umbral.
+
+El selector de octubre es independiente del filtro de período de Ventas. La regla activa usa el umbral elegido en septiembre (19,54 %). El corte exploratorio del equipo (22,27 %) se ajustó con los impagos del propio octubre para alcanzar 53 % de sensibilidad. Sirve para comparar volúmenes retrospectivos y no constituye validación independiente. Ninguna regla estima cuánto crecerían las aprobaciones.
+
+Las cuatro comparaciones de Ventas seleccionan los extremos de impago entre grupos que representan al menos 3 % de los créditos del período. Se excluye la categoría residual de fabricantes. La inicial se aproxima como 100 % menos LTV. Son análisis separados, sin inferir el riesgo de combinar los cuatro atributos.
+
+Ejecuta `python -m credito.calibracion_temporal` con los artefactos del ajuste final. Se ajustaron tres transformaciones con 23.719 créditos del 16 al 24 de septiembre. Se eligió el menor error de Brier en 20.595 créditos del 25 al 30. Octubre solo se usa para el contraste retrospectivo de las probabilidades.
+
+| Método | Brier de control | Brier de octubre |
+|---|---:|---:|
+| Original | 0,154671 | 0,172257 |
+| Ajuste del intercepto | 0,154946 | 0,174427 |
+| Sigmoide | 0,154947 | 0,174457 |
+| Isotónica | 0,154944 | 0,174476 |
+
+Se mantuvo la estimación original. En octubre la media estimada fue 19,92 % y la observada 23,51 %. La diferencia de 3,59 puntos porcentuales describe el conjunto y no debe sumarse mecánicamente a cada solicitud.
+
 ## Modelo activo · Ensamble con proveedor
 
 [Probar Invoicia en GitHub Pages](https://bobovro.github.io/Invoicia/#solicitud) · [Abrir el análisis final](notebooks/UPC_03_Ajuste_Final_Invoicia.ipynb)
 
-En **Calificar solicitud → Cargar ejemplo → Calcular riesgo** el caso de demostración obtiene 32,78 % de riesgo con el umbral de 19,54 %. La simulación usa 21 campos, incluido el proveedor opcional. Los códigos desconocidos o con menos de 30 operaciones de ajuste reciben la media global. La publicación contiene tasas agregadas suavizadas por sucursal y proveedor, árboles y estadísticas de cartera. Los CSV y las predicciones individuales quedan fuera del repositorio.
+En **Evaluar solicitud → Cargar ejemplo → Calcular riesgo** el caso de demostración obtiene 32,78 % de riesgo con el umbral de 19,54 %. La simulación usa 21 campos, incluido el proveedor opcional. Los códigos desconocidos o con menos de 30 operaciones de ajuste reciben la media global. La publicación contiene tasas agregadas suavizadas por sucursal y proveedor, árboles y estadísticas de cartera. Los CSV y las predicciones individuales quedan fuera del repositorio.
 
 | Métrica en octubre de 2018 | Referencia de 20 campos | Versión activa |
 | --- | ---: | ---: |
@@ -171,7 +198,7 @@ git push origin main
 ```
 
 Espera a que termine el despliegue de Pages en **Actions** y abre
-[Invoicia](https://bobovro.github.io/Invoicia/). Prueba **Calificar solicitud →
+[Invoicia](https://bobovro.github.io/Invoicia/). Prueba **Evaluar solicitud →
 Cargar ejemplo → Calcular riesgo**. El valor de ejemplo cambia si se actualiza
 el modelo.
 
@@ -190,12 +217,12 @@ se guardan localmente.
 
 - **Pregunta general.** Qué volumen de la cartera histórica se habría conservado
   con distintos umbrales y qué tasa observada habría tenido. La tabla
-  **Volumen y riesgo por umbral** usa cortes fijados en septiembre y evalúa los
+  **Comparación de reglas** compara cortes de septiembre y un cupo de revisión del 20 % sobre los
   créditos desembolsados en octubre. El objetivo comercial de aumentar
   aprobaciones requiere observar el universo de solicitudes.
-- **Riesgos.** Qué variables se asocian con el incumplimiento de primera cuota
-  y qué tan bien se puede anticipar. El modelo compara alternativas en septiembre,
-  se reajusta hasta el 15 de septiembre y se evalúa retrospectivamente en octubre.
+- **Riesgos.** ¿Qué probabilidad tiene un cliente de incumplir el pago de su primera cuota?
+  **Evaluar solicitud** presenta la estimación individual, la referencia histórica de su tramo,
+  los factores que modifican el resultado y una señal para revisión humana.
 - **Ventas.** Qué grupos por empleo e historial, fabricante y LTV combinan volumen
   con tasas históricas menores. Se muestran los códigos de fabricante de la fuente.
 
@@ -264,7 +291,7 @@ puede seguir sirviendo una interfaz anterior con los estilos nuevos.
 
 Esta comparación queda en `artifacts/previo_15_campos/`. Para consultar el modelo activo, abre el tablero con `python app.py`.
 
-En **Calificar solicitud**, pulsa **Cargar ejemplo** y **Calcular riesgo**.
+En **Evaluar solicitud**, pulsa **Cargar ejemplo** y **Calcular riesgo**.
 Abre **Cómo funciona el modelo**, debajo del formulario, para consultar las
 variables, la validación y el cambio de precisión del modelo activo.
 El resultado compara el riesgo estimado con el umbral elegido en

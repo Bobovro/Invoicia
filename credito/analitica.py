@@ -8,7 +8,8 @@ PERIODOS = {'todos': 'Agosto – octubre 2018', '2018-08': 'Agosto 2018',
             '2018-09': 'Septiembre 2018', '2018-10': 'Octubre 2018'}
 SEGMENTOS = {'LTV': 'Porcentaje financiado', 'Empleo': 'Tipo de empleo',
              'Historial': 'Historial crediticio', 'Mora': 'Mora previa',
-             'Fabricante': 'Fabricante del vehículo', 'Perfil': 'Empleo e historial crediticio'}
+             'Fabricante': 'Fabricante del vehículo', 'Perfil': 'Empleo e historial crediticio',
+             'Monto': 'Monto desembolsado', 'Costo': 'Valor del vehículo'}
 
 
 def numero(v):
@@ -47,12 +48,25 @@ def agrupar_historico(train, periodo, segmento):
         'Perfil': empleo + ' · ' + buro.replace({'Sin historial de buró': 'Sin historial',
                                                   'Con calificación': 'Calificado'}),
     }
+    if segmento in ('Monto', 'Costo'):
+        campo, cortes = (('DISBURSED_AMOUNT', [35000, 45000, 55000, 65000, 80000])
+                         if segmento == 'Monto' else ('ASSET_COST', [50000, 65000, 80000, 100000, 130000]))
+        tramos = [f'Hasta {numero(cortes[0])}'] + [
+            f'>{numero(a)} a {numero(b)}' for a,b in zip(cortes, cortes[1:])
+        ] + [f'>{numero(cortes[-1])}']
+        etiquetas[segmento] = pd.cut(datos[campo], [-np.inf, *cortes, np.inf], labels=tramos)
     if segmento == 'Fabricante':
         fabricante = datos.MANUFACTURER_ID.astype('string').fillna('Sin dato')
         volumen = fabricante.map(fabricante.value_counts())
         etiquetas[segmento] = ('Fabricante ' + fabricante).where(volumen.ge(100), 'Otros fabricantes')
     tabla = datos.groupby(etiquetas[segmento], observed=True)[TARGET].agg(n='size', incumplimientos='sum', tasa='mean')
     tabla['participacion'] = tabla.n / len(datos)
+    if datos.DISBURSED_AMOUNT.isna().any() or tabla.n.sum() != len(datos):
+        raise ValueError('Revisar montos o tramos sin asignar antes de mostrar la cartera.')
+    importes = datos.groupby(etiquetas[segmento], observed=True).DISBURSED_AMOUNT
+    tabla['monto'] = importes.sum()
+    tabla['ticket'] = importes.mean()
+    tabla['participacion_monto'] = tabla.monto / tabla.monto.sum()
     if segmento in ('Fabricante', 'Perfil'):
         tabla = tabla.sort_values('n', ascending=False)
     return datos, tabla
@@ -62,6 +76,8 @@ def datos_historico(train, periodo, segmento):
     datos, tabla = agrupar_historico(train, periodo, segmento)
     indicadores = {
         'creditos': len(datos),
+        'monto': int(tabla.monto.sum()),
+        'ticket': float(datos.DISBURSED_AMOUNT.mean()),
         'incumplimientos': int(datos[TARGET].sum()),
         'tasa': float(datos[TARGET].mean()),
         'ltv_mediano': float(datos.LTV.median() / 100),
@@ -73,7 +89,35 @@ def tendencia_mensual(train):
     return train.groupby('MES')[TARGET].agg(n='size', tasa='mean')
 
 
-def resumen_historico(train, periodo, segmento, *, historico=None):
+def cruce_comercial(tabla, tasa):
+    """Una marca por segmento. Ningún cálculo usa etiquetas de solicitudes rechazadas."""
+    import plotly.graph_objects as go
+
+    candidatos = tabla.loc[tabla.tasa < tasa]
+    nota = 'Ningún segmento se sitúa por debajo de la tasa general.'
+    if not candidatos.empty:
+        grupo = candidatos.monto.idxmax()
+        r = candidatos.loc[grupo]
+        nota = (f'Mayor monto con tasa inferior al promedio · {grupo} representa '
+                f'{porcentaje(r.participacion_monto)} del monto y registra {porcentaje(r.tasa)} de impago.')
+    fig = go.Figure(go.Scatter(
+        x=tabla.participacion_monto.tolist(), y=tabla.tasa.tolist(), mode='markers',
+        marker=dict(size=14, opacity=.85, line=dict(color='white',width=1.5),
+                    color=['#087c71' if x <= tasa else '#4765bd' for x in tabla.tasa]),
+        customdata=[[str(g), numero(r.n), numero(r.monto)] for g,r in tabla.iterrows()],
+        hovertemplate='<b>%{customdata[0]}</b><br>Créditos: %{customdata[1]}<br>Monto: %{customdata[2]}'
+                      '<br>Participación: %{x:.1%}<br>Impago: %{y:.1%}<extra></extra>'))
+    estilo_figura(fig)
+    fig.add_hline(y=tasa, line_dash='dot', line_color='#b2702d', line_width=1.5, layer='below')
+    fig.update_xaxes(title_text='Participación en el monto', tickformat='.0%', nticks=5,
+                     range=[-.04*tabla.participacion_monto.max(), 1.07*tabla.participacion_monto.max()])
+    fig.update_yaxes(title_text='Incumplimiento', tickformat='.0%', nticks=6,
+                     range=[max(0,tabla.tasa.min()-.035), min(1,tabla.tasa.max()+.035)])
+    fig.update_layout(margin=dict(t=12,b=48,l=52,r=22), hoverlabel=dict(namelength=-1))
+    return fig, nota
+
+
+def resumen_historico(train, periodo, segmento, *, historico=None, modo='meses', con_nota=False):
     from dash import html
     import plotly.graph_objects as go
 
@@ -90,8 +134,8 @@ def resumen_historico(train, periodo, segmento, *, historico=None):
         marker_color=['#087c71' if t <= tasa else '#4765bd' for t in tabla.tasa], marker_cornerradius=4, width=.48,
         text=[porcentaje(t) for t in tabla.tasa], textposition='outside',
         textfont={'color': '#263b30', 'size': 12}, cliponaxis=False,
-        customdata=[[numero(n)] for n in tabla.n],
-        hovertemplate='%{y}<br>Incumplimiento: %{x:.1%}<br>Créditos: %{customdata[0]}<extra></extra>',
+        customdata=[[numero(n), numero(m)] for n, m in zip(tabla.n, tabla.monto)],
+        hovertemplate='%{y}<br>Incumplimiento: %{x:.1%}<br>Créditos: %{customdata[0]}<br>Monto: %{customdata[1]}<extra></extra>',
     ))
     fig.add_vline(x=tasa, line_dash='dot', line_color='#b2702d', line_width=1.5)
     fig.update_xaxes(tickformat='.0%', range=[0, max(.35, tabla.tasa.max() + .09)], dtick=.1)
@@ -113,9 +157,20 @@ def resumen_historico(train, periodo, segmento, *, historico=None):
         tarjeta('Primera cuota incumplida', numero(indicadores['incumplimientos']), 'Casos observados'),
         tarjeta('Tasa de incumplimiento', porcentaje(tasa), 'Sobre los créditos del período'),
         tarjeta('LTV mediano', porcentaje(indicadores['ltv_mediano']), 'Porcentaje financiado reportado'),
+        tarjeta('Monto desembolsado', numero(indicadores['monto']), 'Total en unidades monetarias'),
+        tarjeta('Ticket promedio', numero(round(indicadores['ticket'])), 'Monto medio por crédito'),
     ]
     filas = [html.Tr([
         html.Td(str(g)), html.Td(numero(r.n)), html.Td(porcentaje(r.participacion)),
-        html.Td(numero(r.incumplimientos)), html.Td(porcentaje(r.tasa), className='tasa-celda'),
+        html.Td([html.Span(numero(r.monto)),
+                 html.Div(html.I(style={'width': f'{100*r.participacion_monto}%'}), className='barra-monto')],
+                title=porcentaje(r.participacion_monto) + ' del monto'),
+        html.Td(numero(round(r.ticket))),
+        html.Td(numero(r.incumplimientos)), html.Td(porcentaje(r.tasa), className='tasa-celda ' + ('superior' if r.tasa > tasa else 'inferior')),
     ]) for g, r in tabla.iterrows()]
-    return tarjetas, estilo_figura(fig), estilo_figura(tendencia), filas
+    grafico = estilo_figura(tendencia)
+    nota = 'Agosto a octubre de 2018 · Primera cuota no pagada al vencimiento.'
+    if modo == 'volumen':
+        grafico, nota = cruce_comercial(tabla, tasa)
+    resultado = tarjetas, estilo_figura(fig), grafico, filas
+    return (*resultado, nota) if con_nota else resultado

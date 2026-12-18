@@ -28,7 +28,7 @@ function opciones(id, etiquetas, placeholder) {
 
 function vistaActiva() {
   if (location.hash === "#contenido") return;
-  const actual = location.hash === "#solicitud" ? "solicitud" : "historico";
+  const actual = location.hash === "#solicitud" ? location.hash.slice(1) : "historico";
   for (const vista of ["historico", "solicitud"]) {
     const activa = vista === actual;
     nodo(vista).hidden = !activa;
@@ -37,7 +37,7 @@ function vistaActiva() {
     if (activa) enlace.setAttribute("aria-current", "page");
     else enlace.removeAttribute("aria-current");
   }
-  nodo("ruta-actual").textContent = actual === "historico" ? "Cartera" : "Calificar solicitud";
+  nodo("ruta-actual").textContent = nodo("nav-" + actual).textContent.trim();
   window.scrollTo(0, 0);
   if (actual === "historico") dibujarGraficos();
 }
@@ -48,7 +48,35 @@ function seleccion() {
   return { periodo, segmento, datos: demo.periodos[periodo][segmento] };
 }
 
+function mostrarPrioridades(datos) {
+  const elemento = (tipo, clase, texto) => {
+    const el = document.createElement(tipo);
+    el.className = clase;
+    el.textContent = texto;
+    return el;
+  };
+  const tarjetas = elemento("div", "prioridades", "");
+  for (const t of datos.tarjetas) {
+    const tarjeta = elemento("article", "panel prioridad", "");
+    tarjeta.append(elemento("h3", "", t.titulo));
+    for (const [clase, etiqueta] of [["bajo", "Menor impago"], ["alto", "Mayor impago"]]) {
+      const fila = t[clase];
+      if (!fila) {
+        tarjeta.append(elemento("p", "ayuda", "Sin grupo en este rango."));
+        continue;
+      }
+      const grupo = elemento("div", clase, "");
+      grupo.append(elemento("small", "", etiqueta), elemento("strong", "", fila[0]),
+                   elemento("span", "", fila[1] + " de impago · " + fila[2]));
+      tarjeta.append(grupo);
+    }
+    tarjetas.append(tarjeta);
+  }
+  nodo("prioridades").replaceChildren(elemento("p", "ayuda", datos.referencia), tarjetas);
+}
+
 function actualizarCartera() {
+  mostrarPrioridades(demo.prioridades[nodo("periodo").value]);
   const { datos } = seleccion();
   const { indicadores, segmentos } = datos;
   nodo("creditos").textContent = numero(indicadores.creditos);
@@ -56,11 +84,18 @@ function actualizarCartera() {
   nodo("tasa").textContent = porcentaje(indicadores.tasa);
   nodo("ltv-mediano").textContent = porcentaje(indicadores.ltv_mediano);
 
-  const filas = segmentos.data.map(([n, incumplimientos, tasa, participacion], i) => {
+  nodo("monto-total").textContent = numero(indicadores.monto);
+  nodo("ticket").textContent = numero(Math.round(indicadores.ticket));
+  const filas = segmentos.data.map(([n, incumplimientos, tasa, participacion, monto, ticket, cuota], i) => {
     const fila = document.createElement("tr");
-    const valores = [segmentos.index[i], numero(n), porcentaje(participacion), numero(incumplimientos), porcentaje(tasa)];
+    const valores = [segmentos.index[i], numero(n), porcentaje(participacion), numero(monto), numero(Math.round(ticket)), numero(incumplimientos), porcentaje(tasa)];
     valores.forEach(valor => { fila.insertCell().textContent = valor; });
-    fila.lastElementChild.className = "tasa-celda";
+    const barra = document.createElement("div");
+    barra.className = "barra-monto";
+    barra.appendChild(document.createElement("i")).style.width = cuota * 100 + "%";
+    fila.cells[3].append(barra);
+    fila.cells[3].title = porcentaje(cuota) + " del monto";
+    fila.lastElementChild.className = "tasa-celda " + (tasa > indicadores.tasa ? "superior" : "inferior");
     return fila;
   });
   nodo("tabla-segmentos").replaceChildren(...filas);
@@ -68,20 +103,82 @@ function actualizarCartera() {
 }
 
 function mostrarEscenarios() {
-  const escenarios = demo.informe.escenarios_octubre ?? [];
-  if (!escenarios.length) return;
-  const filas = escenarios.map(escenario => {
+  const vista = demo.riesgos;
+  if (!vista) {
+    nodo("riesgos").textContent = "Se necesita la evaluación del ensamble de octubre.";
+    return;
+  }
+  nodo("universo").textContent = vista.universo;
+  nodo("nota-calibracion").textContent = vista.calibracion +
+    " Las alertas orientan la revisión humana. No representan rechazos.";
+  const selector = nodo("regla");
+  const filas = vista.reglas.map((regla, i) => {
+    selector.add(new Option(regla.titulo, i));
     const fila = document.createElement("tr");
-    const regla = escenario.umbral === null ? "Toda la cartera" : porcentaje(escenario.referencia) + " objetivo en septiembre";
-    const umbral = escenario.umbral === null ? "—" : porcentaje(escenario.umbral);
-    const tasa = escenario.tasa === null ? "—" : porcentaje(escenario.tasa);
-    [regla, umbral, numero(escenario.creditos), porcentaje(escenario.retencion), tasa]
-      .forEach(valor => { fila.insertCell().textContent = valor; });
-    fila.lastElementChild.className = "tasa-celda";
+    regla.fila.forEach(valor => { fila.insertCell().textContent = valor; });
     return fila;
   });
   nodo("tabla-escenarios").replaceChildren(...filas);
-  nodo("escenarios").hidden = false;
+  function actualizar() {
+    const i = selector.value === "" ? -1 : Number(selector.value);
+    const regla = vista.reglas[i];
+    nodo("lectura-regla").textContent = regla?.lectura ?? "";
+    filas.forEach((fila, j) => fila.classList.toggle("seleccionada", j === i));
+    nodo("resumen-regla").hidden = !regla;
+    if (!regla) return;
+    nodo("barras-regla").replaceChildren(...regla.barras.map(([titulo, nota, valor, ancho]) => {
+      const bloque = document.createElement("div");
+      bloque.className = "medida";
+      bloque.innerHTML = '<div class="fila-medida"><span></span><strong></strong></div><div class="pista"><i></i></div><small></small>';
+      bloque.querySelector("span").textContent = titulo;
+      bloque.querySelector("strong").textContent = valor;
+      bloque.querySelector("small").textContent = nota;
+      bloque.querySelector("i").style.width = ancho + "%";
+      return bloque;
+    }));
+    mostrarDefiniciones("alertas-regla", regla.alertas);
+  }
+  const entrada = nodo("limite-impago");
+  function simular() {
+    const {limite, indice} = elegirEscenario(entrada.value, vista.reglas);
+    const regla = vista.reglas[indice];
+    selector.value = regla ? String(indice) : "";
+    actualizar();
+    const resultado = nodo("recomendacion");
+    const texto = (tag, valor, clase = "") => {
+      const el = document.createElement(tag);
+      el.textContent = valor;
+      el.className = clase;
+      return el;
+    };
+    let leyenda = limite === null ? "" : "Línea naranja · Tu límite de " + String(limite).replace(".", ",") + " %";
+    if (!regla) {
+      resultado.replaceChildren(texto("p", limite === null
+        ? "Escribe un porcentaje de 0 a 100 con hasta dos decimales."
+        : "Ninguna estrategia cumplió este límite en octubre. Prueba un valor mayor.", "lectura"));
+    } else {
+      const cifras = texto("div", "", "resultado-limite");
+      for (const [nombre, dato] of regla.resumen) {
+        const grupo = document.createElement("div");
+        grupo.append(texto("strong", dato), texto("span", nombre));
+        cifras.append(grupo);
+      }
+      resultado.replaceChildren(cifras, texto("p", regla.estrategia, "estrategia"),
+                                texto("p", regla.cambio, "ayuda-limite"));
+      leyenda += " · Punto verde del escenario elegido";
+    }
+    nodo("leyenda-curva").textContent = leyenda;
+    dibujarCurva();
+  }
+  document.querySelectorAll(".opciones-limite button").forEach(boton => {
+    boton.addEventListener("click", () => {
+      entrada.value = String(parseInt(boton.textContent, 10));
+      simular();
+    });
+  });
+  entrada.addEventListener("input", simular);
+  selector.addEventListener("change", actualizar);
+  simular();
 }
 
 function mostrarFichaModelo() {
@@ -108,10 +205,39 @@ function cargarGraficos() {
   document.head.append(script);
 }
 
+function elegirEscenario(texto, reglas) {
+  const valor = texto.trim().replace(",", ".");
+  if (!/^[0-9]{1,3}(?:[.][0-9]{1,2})?$/.test(valor) || Number(valor) > 100) {
+    return {limite: null, indice: null};
+  }
+  const centesimas = Math.round(Number(valor) * 100);
+  let indice = null;
+  reglas.forEach((r, i) => {
+    if (r.automatico && r.minimo !== null && r.minimo <= centesimas &&
+        (indice === null || r.cantidad > reglas[indice].cantidad)) indice = i;
+  });
+  return {limite: centesimas / 100, indice};
+}
+
+function dibujarCurva() {
+  if (!window.Plotly || !demo.curvas || nodo("historico").hidden) return;
+  const {limite, indice} = elegirEscenario(nodo("limite-impago").value, demo.riesgos.reglas);
+  const {data, layout} = structuredClone(demo.curvas[indice] ?? demo.curva_neutra);
+  if (limite !== null) layout.shapes = [{
+    type: "line", xref: "x domain", x0: 0, x1: 1, y0: limite / 100, y1: limite / 100,
+    line: {dash: "dot", width: 2, color: "#bd621d"}, layer: "below"
+  }];
+  Plotly.react(nodo("curva"), data, layout, {displayModeBar: false, responsive: true})
+    .catch(informarGraficos);
+}
+
 function dibujarGraficos() {
+  dibujarCurva();
   if (!window.Plotly || nodo("historico").hidden) return;
   const { periodo, datos } = seleccion();
-  const figuras = { tendencia: demo.tendencias[periodo], segmentos: datos.grafico };
+  const volumen = document.querySelector("#analisis input:checked").value === "volumen";
+  nodo("nota-comercial").textContent = volumen ? datos.nota : "Agosto a octubre de 2018 · Primera cuota no pagada al vencimiento.";
+  const figuras = { tendencia: volumen ? datos.cruce : demo.tendencias[periodo], segmentos: datos.grafico };
   for (const [id, figura] of Object.entries(figuras)) {
     const { data, layout } = structuredClone(figura);
     Plotly.react(nodo(id), data, layout, { displayModeBar: false, responsive: true })
@@ -201,6 +327,8 @@ function montarCamposAmpliados() {
       control.step = campo.importe ? "any" : "1";
       control.placeholder = "Ej. " + numero(campo.ejemplo);
     }
+    if (fabricante) etiqueta.textContent = "Fabricante · obligatorio";
+    if (id === "BRANCH_ID") etiqueta.textContent = "Sucursal de origen · obligatoria";
     control.required = true;
     grupo.append(etiqueta, control);
     if (id === "SUPPLIER_ID") {
@@ -256,7 +384,7 @@ function mostrarClasificacion(solicitud, probabilidad, valores) {
   if (!disponible) return;
 
   const cumple = probabilidad < umbral;
-  const etiqueta = cumple ? "Cumple el criterio simulado" : "Rechazado en la simulación";
+  const etiqueta = cumple ? "Sin alerta del modelo" : "Revisión prioritaria";
   const comparacion = cumple ? "está por debajo" : "alcanza o supera";
   nodo("clasificacion-caso").className = "clasificacion-caso " + (cumple ? "cumple" : "fuera-criterio");
   nodo("decision-caso").textContent = etiqueta;
@@ -368,6 +496,7 @@ if (demo?.version === 1) {
   montarCamposAmpliados();
   mostrarEscenarios();
   mostrarFichaModelo();
+  nodo("analisis").addEventListener("change", dibujarGraficos);
   nodo("periodo").addEventListener("change", actualizarCartera);
   nodo("segmento").addEventListener("change", actualizarCartera);
   nodo("exportar").addEventListener("click", exportarCSV);

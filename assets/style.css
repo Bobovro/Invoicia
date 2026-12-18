@@ -304,3 +304,133 @@ footer {font-size:12px;color:#56717a}
  .panel-resultado .estado {font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* Cartera comercial y escenarios de revisión */
+.metricas {grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.metrica:nth-child(5) {grid-area:1/2}
+.metrica:nth-child(6) {grid-area:1/3}
+.metrica .metrica-valor {font-size:clamp(24px,2.4vw,34px);margin:7px 0 4px}
+.metrica,.metrica:last-child {padding:16px 21px}
+.metrica:nth-child(5) .metrica-valor {color:#007264}
+.barra-monto,.pista {height:5px;border-radius:10px;background:#dfedec;overflow:hidden;margin-top:5px}
+.barra-monto i,.pista i {display:block;height:100%;background:#008777;border-radius:10px}
+.tasa-celda.superior {color:#925006;background:#fff8ea}
+.tasa-celda.inferior {color:#007465}
+.panel-tabla :is(td,th) {padding:13px 18px}
+.panel-tabla th {color:#48626d;font-size:12px}
+.panel-tabla .seleccionada td {background:#e0f6ef;color:#07574f;font-weight:650}
+.seleccionada td:first-child {box-shadow:inset 4px 0 #068776}
+.selector-regla {display:flex;justify-content:space-between;align-items:center;gap:14px;margin:20px 0}
+.selector-regla > div {display:flex;align-items:center;gap:14px;font-weight:600}
+.selector-regla p {color:#45646d;font-size:13px}
+#regla {width:350px;max-width:100%;font-size:14px;font-weight:500}
+.paneles-regla {display:grid;grid-template-columns:minmax(0,1.23fr) minmax(0,1fr);gap:20px}
+.paneles-regla .panel {padding:24px 28px}
+.paneles-regla h2 {font-size:19px;letter-spacing:-.5px}
+.medida {margin-top:18px}
+.fila-medida,.carga dl>div {display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.fila-medida {font-size:14px;font-weight:600}
+.fila-medida strong {font-size:20px;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.pista {height:9px;margin:6px 0}
+.medida:nth-last-child(2) i {background:#4966b7}
+.medida:last-child i {background:#c5802b}
+.medida small {color:#506b74;font-size:13px}
+.paneles-regla .carga {background:#0d393e;color:white;border-color:#0d393e}
+.carga dl {margin:14px 0}
+.carga dl>div {padding:8px 0;border-bottom:1px solid #ffffff24;color:#c7e4e3}
+.carga dd {margin:0;color:white;font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
+.carga dl>div:first-child dd {color:#9ae6cf}
+.carga p {font-size:13px;color:#c7e4e3}
+.nota-calibracion {padding:14px 18px;background:#e5eff5;color:#214d66;font-size:14px;line-height:1.55;border-radius:12px;margin:18px 0}
+@media(max-width:1050px){
+ .sidebar {gap:20px}
+ .nav-item {padding:0 11px;gap:7px}
+ .selector-regla {align-items:flex-start;flex-direction:column}
+}
+@media(max-width:900px){
+ .sidebar-pie {display:none}
+ .sidebar nav {margin-left:auto}
+ .metricas {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .metrica:nth-child(5),.metrica:nth-child(6) {grid-area:auto}
+ .paneles-regla {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:720px){
+ .sidebar nav {gap:3px}
+ .nav-item {padding:0 4px;text-align:center;line-height:1.25;font-size:13px}
+ .nav-item .icono {display:none}
+ .selector-regla>div {align-items:stretch;flex-direction:column;width:100%;gap:6px}
+ .selector-regla #regla {width:100%;font-size:13px}
+ .paneles-regla .panel {padding:18px}
+ .paneles-regla,.metricas {gap:10px}
+ .metrica,.metrica:last-child {padding:14px 12px}
+ .metrica .metrica-valor {font-size:clamp(19px,5.5vw,25px);letter-spacing:-.8px}
+ .metrica:nth-child(5) .metrica-valor {font-size:clamp(15px,4.25vw,23px)}
+ .panel-tabla :is(td,th) {padding:11px 12px}
+ .panel-tabla :is(td,th):first-child {position:sticky;left:0;background:white;max-width:145px;white-space:normal;box-shadow:1px 0 #dae6eb}
+ .panel-tabla tr.seleccionada td:first-child {background:#e0f6ef}
+}
+
+#tendencia {margin-top:0}
+.modos {display:flex;gap:3px;padding:3px;background:#edf3f4;border-radius:10px;margin:5px 22px 8px;align-self:flex-start}
+.modos label {position:relative;cursor:pointer;color:#415e68;font-weight:600;font-size:13px;padding:6px 13px;border-radius:7px}
+.modos input {position:absolute;opacity:0;width:1px;height:1px}
+.modos label:has(:checked) {background:white;color:#006b5d;box-shadow:0 1px 4px #1e394522}
+.modos label:has(:focus-visible) {outline:2px solid #008a75}
+#nota-comercial {line-height:1.5}
+@media(max-width:510px){.modos {margin:5px 12px}.modos label {padding:6px 8px;font-size:12px}}
+
+/* Dos preguntas de cartera y una evaluación individual. */
+.escenario {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:stretch}
+.escenario-texto {padding:27px 30px;background:linear-gradient(125deg,#09333b,#10484b);color:white;min-width:0}
+.seccion-kicker {display:block;color:#9ee8d6;font-size:12px;font-weight:650;letter-spacing:.55px;text-transform:uppercase}
+.escenario-texto h2,.titulo-ventas {font-size:clamp(21px,1.7vw,27px);line-height:1.22;letter-spacing:-.6px}
+.escenario-texto h2 {color:white;margin:11px 0 19px;max-width:440px}
+.escenario-texto label {display:block;font-weight:600;color:#d4e8e8;margin-bottom:6px;font-size:13px}
+.opciones-limite {display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.valor-limite {background:white;display:flex;align-items:center;border-radius:9px;color:#113840;padding-right:10px;margin-right:4px}
+.valor-limite input {width:78px;min-width:0;font:inherit;font-size:21px;font-weight:700;padding:8px 4px 8px 11px;background:transparent;border:none;color:inherit}
+.valor-limite:focus-within {box-shadow:0 0 0 3px #75d5c5}
+.valor-limite input:focus {outline:none}
+.opciones-limite button {font:inherit;font-size:14px;font-weight:600;padding:9px 10px;border:1px solid #689497;border-radius:8px;background:#16494e;color:white;cursor:pointer}
+.opciones-limite button:hover,.opciones-limite button:focus-visible {background:#abebd8;color:#0b3c39}
+.ayuda-limite {font-size:13px;color:#cae5e3;margin:8px 0 0;line-height:1.45}
+.resultado-limite {display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:10px;border-top:1px solid #ffffff38;padding-top:16px;margin:18px 0 12px}
+.resultado-limite strong,.resultado-limite span {display:block}
+.resultado-limite strong {font-size:clamp(20px,1.9vw,28px);line-height:1.25;letter-spacing:-.65px;font-variant-numeric:tabular-nums;color:white}
+.resultado-limite div:first-child strong {color:#97f1d3}
+.resultado-limite span {color:#d3eceb;font-size:13px;line-height:1.3;margin-top:4px}
+.estrategia {font-size:14px;font-weight:650;line-height:1.45;color:white;margin:14px 0 0}
+.leyenda-limite {font-size:13px;line-height:1.55;text-align:center;color:#4c6269;min-height:20px;margin:4px 0 10px}
+#resumen-regla[hidden] {display:none}
+.detalle-reglas #regla {width:405px;max-width:100%}
+@media(max-width:500px){
+ .opciones-limite {gap:5px}
+ .opciones-limite button {font-size:13px;padding:9px 7px}
+ .valor-limite input {width:66px;font-size:17px}
+ .resultado-limite {gap:6px}
+ .resultado-limite strong {font-size:19px}
+ .resultado-limite span {font-size:12px}
+}
+.lectura {margin:16px 0 0;line-height:1.55;color:#ecf8f5;font-size:15px}
+.escenario-curva {min-width:0;padding:24px 20px 10px;align-self:center}
+.escenario-curva h3,.prioridad h3 {font-size:16px;letter-spacing:-.25px}
+#curva {height:245px;min-width:0}
+.escenario + .fuente {margin:9px 0 14px}
+.detalle-reglas {padding:0 20px}
+.detalle-reglas summary {padding:15px 0;cursor:pointer;color:#00695c;font-weight:650;font-size:14px}
+.detalle-reglas[open] {padding-bottom:18px}
+.detalle-reglas .paneles-regla {margin-top:14px}
+.titulo-ventas {margin:32px 0 16px}
+.titulo-ventas + .barra-filtros {margin-bottom:10px}
+.prioridades {display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:15px}
+.prioridad {padding:18px 16px}
+.prioridad .bajo,.prioridad .alto {display:grid;gap:4px;margin-top:14px}
+.prioridad .alto {border-top:1px solid #e0ebed;padding-top:12px}
+.prioridad small {font-weight:650;font-size:12px;color:#007560}
+.prioridad .alto small {color:#975514}
+.prioridad strong {font-size:15px;line-height:1.35}
+.prioridad span {font-size:12px;color:#526c74}
+#prioridades + .fuente {margin:12px 0 20px}
+@media(max-width:1230px){.prioridades {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.escenario {grid-template-columns:100%}.escenario-texto {padding:22px}.escenario-curva {padding:18px 12px 5px}}
+@media(max-width:550px){.prioridades {grid-template-columns:100%}.detalle-reglas {padding:0 12px}.prioridad {padding:16px}.detalle-reglas #regla {font-size:13px;width:100%}}

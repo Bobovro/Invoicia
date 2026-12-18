@@ -6,6 +6,7 @@ import pandas as pd
 
 from .analitica import PERIODOS, SEGMENTOS, datos_historico, tendencia_mensual
 from .datos import ROOT, cargar_datos
+from .negocio import escenarios_locales
 from .servicios import ServicioModeloComparado, ServicioModeloPortable
 
 
@@ -33,6 +34,9 @@ def exportar_demo(carpeta=ROOT):
                     if campo in servicio.informe},
     }
     demo['informe']['metricas_validacion'] = servicio.metricas_validacion
+    negocio = escenarios_locales(train, servicio, carpeta)
+    if negocio:
+        demo['informe']['negocio'] = negocio
     contenido = json.dumps(demo, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
     ruta = carpeta / 'artifacts' / 'invoicia_demo.json'
     ruta.write_text(contenido, encoding='utf-8')

@@ -23,7 +23,7 @@
         <img class="icono" src="./assets/icons/resumen.svg" alt=""> Cartera
       </a>
       <a class="nav-item" id="nav-solicitud" href="#solicitud">
-        <img class="icono" src="./assets/icons/evaluacion.svg" alt=""> Calificar solicitud
+        <img class="icono" src="./assets/icons/evaluacion.svg" alt=""> Evaluar solicitud
       </a>
     </nav>
     <div class="sidebar-pie">
@@ -41,13 +41,61 @@
       <section id="historico" aria-labelledby="titulo-cartera">
         <div class="cabecera-vista">
           <div>
-            <h1 id="titulo-cartera">Cartera vehicular</h1>
-            <p class="descripcion">Volumen de créditos y cumplimiento de la primera cuota.</p>
+            <h1 id="titulo-cartera">Volumen y riesgo de la cartera</h1>
+            <p class="descripcion">Créditos vehiculares · Agosto a octubre de 2018</p>
           </div>
           <a href="#solicitud" class="boton primario">
-            <img class="icono" src="./assets/icons/mas.svg" alt=""> Calificar solicitud
+            <img class="icono" src="./assets/icons/mas.svg" alt=""> Evaluar solicitud
           </a>
         </div>
+        <div id="riesgos">
+          <div class="panel escenario">
+            <div class="escenario-texto">
+              <span class="seccion-kicker">Simulación histórica · Octubre de 2018</span>
+              <h2>¿Cuántos créditos quedarían sin alerta?</h2>
+              <label for="limite-impago">Máximo de impago de la primera cuota (%)</label>
+              <div class="opciones-limite">
+                <div class="valor-limite"><input id="limite-impago" type="text" inputmode="decimal" value="17" maxlength="6"><span>%</span></div>
+                <button type="button">15 %</button><button type="button">17 %</button>
+                <button type="button">20 %</button><button type="button">22 %</button>
+              </div>
+              <p class="ayuda-limite">Elige un ejemplo o escribe tu límite para el grupo sin alerta.</p>
+              <div id="recomendacion" aria-live="polite"></div>
+            </div>
+            <div class="escenario-curva"><h3>Volumen e impago observado</h3><div id="curva"></div>
+              <p id="leyenda-curva" class="leyenda-limite"></p>
+            </div>
+          </div>
+          <p class="fuente">Se muestra el mayor volumen que cumplió tu límite en octubre. Solo hay créditos desembolsados, por lo que no se pueden medir nuevas aprobaciones.</p>
+          <details class="panel detalle-reglas">
+            <summary>Comparar estrategias, montos y alertas</summary>
+            <div class="selector-regla"><div><label for="regla">Examinar otra estrategia</label>
+              <select id="regla"><option value="" disabled>Elige una estrategia</option></select>
+            </div></div>
+            <p id="lectura-regla" class="ayuda" aria-live="polite"></p>
+            <p class="ayuda" id="universo"></p>
+        <div id="resumen-regla" class="paneles-regla" aria-live="polite">
+          <article class="panel balance"><h2>Cartera sin alerta</h2><div id="barras-regla"></div></article>
+          <article class="panel carga"><h2>Carga de revisión</h2><dl id="alertas-regla"></dl>
+            <p>Una falsa alerta corresponde a un crédito marcado que pagó su primera cuota.</p></article>
+        </div>
+        <p class="nota-calibracion" id="nota-calibracion"></p>
+        <article class="panel panel-tabla">
+          <div class="cabecera-panel"><div><h2>Comparación de reglas</h2>
+            <p class="ayuda">Créditos y monto sin alerta sobre el total de octubre.</p></div></div>
+          <div class="tabla-scroll" tabindex="0" role="region" aria-label="Escenarios de revisión">
+            <table><thead><tr><th>Estrategia</th><th>Riesgo individual desde</th><th>Créditos</th><th>% créditos</th>
+              <th>Monto</th><th>% monto</th><th>Incumplimiento</th></tr></thead>
+              <tbody id="tabla-escenarios"></tbody>
+            </table>
+          </div>
+        </article>
+        <p class="fuente">El límite se compara antes de redondear las tasas. El porcentaje de septiembre indica cuántos créditos se buscaba dejar sin alerta. El de octubre puede variar. El escenario exploratorio se ajustó en octubre y queda fuera de la selección automática.
+          La regla del 20 % ordena el lote por riesgo. Los importes usan las unidades del dataset.
+          Solo se observaron desembolsos, por lo que no se pueden estimar aprobaciones adicionales.</p>
+          </details>
+        </div>
+        <h2 class="titulo-ventas">¿Qué perfiles y condiciones destacan para Ventas?</h2>
         <div class="barra-filtros">
           <div class="filtro-periodo">
             <img class="icono" src="./assets/icons/calendario.svg" alt="">
@@ -55,6 +103,8 @@
           </div>
           <span class="estado verde"><span class="estado-punto"></span> Histórico observado</span>
         </div>
+        <div id="prioridades" aria-live="polite"></div>
+        <p class="fuente">Grupos con al menos el 3 % de los créditos del período. La inicial se aproxima con 100 % menos el LTV. Las tasas describen asociaciones históricas y no se suman entre grupos.</p>
         <div class="metricas" aria-live="polite">
           <article class="metrica">
             <p class="metrica-nombre">Créditos desembolsados</p>
@@ -72,16 +122,24 @@
             <p class="metrica-nombre">LTV mediano</p>
             <strong class="metrica-valor" id="ltv-mediano">—</strong><small>Porcentaje financiado reportado</small>
           </article>
+          <article class="metrica"><p class="metrica-nombre">Monto desembolsado</p>
+            <strong class="metrica-valor" id="monto-total">—</strong><small>Total en unidades monetarias</small></article>
+          <article class="metrica"><p class="metrica-nombre">Ticket promedio</p>
+            <strong class="metrica-valor" id="ticket">—</strong><small>Monto medio por crédito</small></article>
         </div>
         <p id="estado-graficos" class="fuente" role="status" hidden></p>
         <div class="graficos-grid" id="graficos-cartera">
           <article class="panel">
             <div class="cabecera-panel"><div>
-              <h2>Evolución del incumplimiento</h2>
-              <p class="ayuda">Agosto a octubre de 2018</p>
+              <h2>Análisis comercial</h2>
+              <p class="ayuda">Compara segmentos del período o consulta la tendencia de tres meses.</p>
             </div></div>
+            <div class="modos" id="analisis">
+              <label><input type="radio" name="analisis" value="volumen" checked>Monto y riesgo</label>
+              <label><input type="radio" name="analisis" value="meses">Evolución mensual</label>
+            </div>
             <div id="tendencia" class="grafico"></div>
-            <div class="leyenda"><span class="leyenda-punto"></span> Primera cuota no pagada al vencimiento</div>
+            <div class="leyenda" id="nota-comercial"></div>
           </article>
           <article class="panel">
             <div class="cabecera-panel"><div>
@@ -97,7 +155,7 @@
         </div>
         <article class="panel panel-tabla">
           <div class="cabecera-panel">
-            <div><h2>Detalle de segmentos</h2><p class="ayuda">Volumen y tasa observada por grupo</p></div>
+            <div><h2>Volumen y riesgo por segmento</h2><p class="ayuda">Las barras muestran la participación en el monto total. Las tasas superiores al promedio aparecen en ámbar.</p></div>
             <button id="exportar" class="boton texto" type="button">
               <img class="icono" src="./assets/icons/descarga.svg" alt=""> Exportar CSV
             </button>
@@ -106,36 +164,20 @@
             <table>
               <thead><tr>
                 <th scope="col">Segmento</th><th scope="col">Créditos</th>
-                <th scope="col">Participación</th><th scope="col">Incumplimientos</th><th scope="col">Tasa</th>
+                <th scope="col">% créditos</th><th scope="col">Monto</th><th scope="col">Ticket medio</th><th scope="col">Impagos</th><th scope="col">Tasa</th>
               </tr></thead>
               <tbody id="tabla-segmentos"></tbody>
             </table>
           </div>
         </article>
-        <p class="fuente">Fuente: train.csv · Créditos desembolsados. Los fabricantes se muestran por código y se agrupan si tienen menos de 100 créditos.</p>
-        <article class="panel panel-tabla escenarios-panel" id="escenarios" hidden>
-          <div class="cabecera-panel"><div>
-            <h2>Volumen y riesgo por umbral</h2>
-            <p class="ayuda">Simulación retrospectiva de los desembolsos de octubre de 2018</p>
-          </div></div>
-          <div class="tabla-scroll" tabindex="0" role="region" aria-label="Escenarios de volumen e incumplimiento">
-            <table>
-              <thead><tr>
-                <th scope="col">Regla de revisión</th><th scope="col">Umbral de alerta</th>
-                <th scope="col">Créditos retenidos</th><th scope="col">% del total</th><th scope="col">Tasa observada</th>
-              </tr></thead>
-              <tbody id="tabla-escenarios"></tbody>
-            </table>
-          </div>
-          <p class="fuente">Se excluyen del volumen simulado los créditos cuyo riesgo estimado alcanza el umbral. La tasa se calcula con los incumplimientos observados en el grupo retenido.</p>
-        </article>
+        <p class="fuente">Fuente: train.csv · Montos en unidades monetarias originales. Una fila por crédito desembolsado. Los fabricantes se muestran por código y se agrupan si tienen menos de 100 créditos.</p>
       </section>
 
       <section id="solicitud" aria-labelledby="titulo-solicitud" hidden>
         <div class="cabecera-vista">
           <div>
-            <h1 id="titulo-solicitud">Calificar solicitud</h1>
-            <p class="descripcion">Estima el riesgo de impago de la primera cuota.</p>
+            <h1 id="titulo-solicitud">Evaluar solicitud</h1>
+            <p class="descripcion">¿Qué probabilidad tiene un cliente de incumplir el pago de su primera cuota?</p>
           </div>
           <button id="ejemplo" class="boton secundario" type="button">
             <img class="icono" src="./assets/icons/reiniciar.svg" alt=""> Cargar ejemplo

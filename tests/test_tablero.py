@@ -78,7 +78,7 @@ class IntegracionTests(unittest.TestCase):
     def test_navegacion_y_exportacion_filtrada(self):
         key = next(k for k in self.app.callback_map if k.startswith('..vista-historico'))
         outputs = [{'id':o.component_id,'property':o.component_property} for o in self.app.callback_map[key]['output']]
-        for vista in ['historico','solicitud','datos','modelo','desconocida']:
+        for vista in ['historico','riesgos','solicitud','datos','modelo','desconocida']:
             r = self.callback(key,outputs,[{'id':'ubicacion','property':'hash','value':'#'+vista}],'ubicacion.hash')
             activa = vista if vista in ['historico','solicitud'] else 'historico'
             for v in ['historico','solicitud']:

@@ -1,7 +1,9 @@
 """Cartera y calificación de créditos vehiculares."""
 from dash import Dash, Input, Output, State, ctx, dcc, html
 
-from .analitica import PERIODOS, SEGMENTOS, agrupar_historico, numero, porcentaje, resumen_historico
+from .respuestas import prioridades, curva
+from .negocio import escenarios_locales, presentar, elegir_escenario
+from .analitica import datos_historico, PERIODOS, SEGMENTOS, agrupar_historico, numero, porcentaje, resumen_historico
 from .componentes import cabecera, cabecera_panel, campo, etiqueta, grafico, icono
 from .datos import (CONSULTAS, CUENTAS_PRIMARIAS, EMPLEOS, HISTORIAL_MESES, MONTO, ROOT,
                     VENCIDAS_PRIMARIAS, cargar_datos)
@@ -10,7 +12,7 @@ from .variables_avanzadas import SALDO, SUCURSAL, EDAD_CUENTAS, SECUNDARIAS, VEN
 from .servicios import (PROVEEDOR, ENTRADAS_AMPLIADAS, DATOS_VEHICULO, IMPORTES, EJEMPLO_AMPLIADO, ETIQUETAS_METRICAS, ServicioBoceto, ServicioEvaluacion,
                         SolicitudCredito, valor_entendido)
 
-VISTAS = {'historico': 'Cartera', 'solicitud': 'Calificar solicitud'}
+VISTAS = {'historico': 'Cartera', 'solicitud': 'Evaluar solicitud'}
 
 
 def resultado_vacio(boceto=True):
@@ -48,7 +50,7 @@ def referencia_historica(tramo):
 def regla_simulada(resultado):
     if resultado.umbral is None:
         return None
-    estado = 'Cumple el criterio simulado' if resultado.bajo_umbral else 'Rechazado en la simulación'
+    estado = 'Sin alerta del modelo' if resultado.bajo_umbral else 'Revisión prioritaria'
     comparacion = 'está por debajo' if resultado.bajo_umbral else 'alcanza o supera'
     riesgo = f'{100 * resultado.probabilidad:.2f}'.replace('.', ',') + ' %'
     umbral = f'{100 * resultado.umbral:.2f}'.replace('.', ',') + ' %'
@@ -89,43 +91,109 @@ def panel_metricas(metricas, calibracion=''):
         )]) for campo, etiqueta in ETIQUETAS_METRICAS.items() if campo in metricas], className='solicitud-resumen'),
     ], className='detalle-caso')
 
-def tabla_escenarios(escenarios):
-    if not escenarios:
-        return None
-    columnas = ['Regla de revisión', 'Umbral de alerta', 'Créditos retenidos',
-                '% del total', 'Tasa observada']
-    filas = []
-    for fila in escenarios:
-        regla = 'Toda la cartera' if fila['umbral'] is None else porcentaje(fila['referencia']) + ' objetivo en septiembre'
-        corte = '—' if fila['umbral'] is None else porcentaje(fila['umbral'])
-        tasa = '—' if fila['tasa'] is None else porcentaje(fila['tasa'])
-        filas.append(html.Tr([html.Td(regla), html.Td(corte), html.Td(numero(fila['creditos'])),
-                              html.Td(porcentaje(fila['retencion'])), html.Td(tasa, className='tasa-celda')]))
-    return html.Article([
-        cabecera_panel('Volumen y riesgo por umbral', 'Simulación retrospectiva de los desembolsos de octubre de 2018'),
-        html.Div(html.Table([html.Thead(html.Tr([html.Th(col) for col in columnas])),
-                             html.Tbody(filas)]), className='tabla-scroll'),
-        html.P('Se excluyen del volumen simulado los créditos cuyo riesgo estimado alcanza el umbral. '
-               'La tasa se calcula con los incumplimientos observados en el grupo retenido.', className='fuente'),
-    ], className='panel panel-tabla escenarios-panel')
+def detalle_regla(regla):
+    barras = [html.Div([
+        html.Div([html.Span(titulo), html.Strong(valor)], className='fila-medida'),
+        html.Div(html.I(style={'width': f'{ancho}%'}), className='pista'),
+        html.Small(nota)
+    ], className='medida') for titulo, nota, valor, ancho in regla['barras']]
+    alertas = [html.Div([html.Dt(t), html.Dd(v)]) for t,v in regla['alertas']]
+    return [
+        html.Article([html.H2('Cartera sin alerta'), *barras], className='panel balance'),
+        html.Article([html.H2('Carga de revisión'), html.Dl(alertas),
+                      html.P('Una falsa alerta corresponde a un crédito marcado que pagó su primera cuota.')],
+                     className='panel carga'),
+    ]
 
 
-def vista_historico(escenarios=()):
+def escenarios(datos):
+    if not datos:
+        return html.P('La simulación requiere la evaluación del ensamble de octubre.', className='fuente')
+    reglas = datos['reglas']
     return html.Div([
-        cabecera('Cartera vehicular', 'Volumen de créditos y cumplimiento de la primera cuota.',
-                 html.A([icono('mas'), 'Calificar solicitud'], href='#solicitud', className='boton primario')),
+        html.Div([
+            html.Div([
+                html.Span('Simulación histórica · Octubre de 2018', className='seccion-kicker'),
+                html.H2('¿Cuántos créditos quedarían sin alerta?'),
+                html.Label('Máximo de impago de la primera cuota (%)', htmlFor='limite-impago'),
+                html.Div([
+                    html.Div([dcc.Input(id='limite-impago', type='text', inputMode='decimal',
+                                        value='17', maxLength=6), html.Span('%')], className='valor-limite'),
+                    *[html.Button(f'{v} %', id=f'limite-{v}', type='button') for v in (15, 17, 20, 22)],
+                ], className='opciones-limite'),
+                html.P('Elige un ejemplo o escribe tu límite para el grupo sin alerta.', className='ayuda-limite'),
+                html.Div(id='recomendacion', **{'aria-live': 'polite'}),
+            ], className='escenario-texto'),
+            html.Div([html.H3('Volumen e impago observado'),
+                      dcc.Graph(id='curva', config={'displayModeBar': False, 'responsive': True}),
+                      html.P(id='leyenda-curva', className='leyenda-limite')],
+                     className='escenario-curva'),
+        ], className='panel escenario'),
+        html.P('Se muestra el mayor volumen que cumplió tu límite en octubre. Solo hay créditos desembolsados, por lo que no se pueden medir nuevas aprobaciones.',
+               className='fuente'),
+        html.Details([
+        html.Summary('Comparar estrategias, montos y alertas'),
+        html.Div([html.Div([html.Label('Examinar otra estrategia', htmlFor='regla'),
+                  dcc.Dropdown(id='regla', options=[{'label': r['titulo'], 'value': i}
+                               for i, r in enumerate(reglas)], placeholder='Elige una estrategia',
+                               clearable=False, searchable=False)])], className='selector-regla'),
+        html.P(id='lectura-regla', className='ayuda', **{'aria-live': 'polite'}),
+        html.P(datos['universo'], className='ayuda'),
+        html.Div(id='resumen-regla', className='paneles-regla', **{'aria-live':'polite'}),
+        html.P(datos['calibracion'] + ' Las alertas orientan la revisión humana.', className='nota-calibracion'),
+        html.Article([
+            cabecera_panel('Comparación de reglas', 'Créditos y monto sin alerta sobre el total de octubre.'),
+            html.Div(html.Table([
+                html.Thead(html.Tr([html.Th(c) for c in ['Estrategia', 'Riesgo individual desde', 'Créditos', '% créditos',
+                                                         'Monto', '% monto', 'Incumplimiento']])),
+                html.Tbody([html.Tr([html.Td(v) for v in r['fila']], id=f'fila-regla-{i}')
+                            for i,r in enumerate(reglas)])
+            ]), className='tabla-scroll'),
+        ], className='panel panel-tabla'),
+        html.P('El límite se compara antes de redondear las tasas. El porcentaje de septiembre indica cuántos créditos se buscaba dejar sin alerta. El de octubre '
+               'puede variar. El escenario exploratorio se ajustó en octubre y queda fuera de la selección automática. La regla del 20 % ordena el lote por riesgo. Los importes usan las unidades del dataset. '
+               'Solo se observaron desembolsos, por lo que no se pueden estimar aprobaciones adicionales.',
+               className='fuente')
+        ], className='panel detalle-reglas')
+    ])
+
+
+def tarjetas_ventas(datos):
+    def grupo(fila, titulo, estilo):
+        return html.Div([html.Small(titulo), html.Strong(fila[0]),
+                         html.Span(f'{fila[1]} de impago · {fila[2]}')], className=estilo
+                        ) if fila else html.P('Sin grupo en este rango.', className='ayuda')
+    return [html.P(datos['referencia'], className='ayuda'),
+            html.Div([html.Article([html.H3(t['titulo']),
+                      grupo(t['bajo'], 'Menor impago', 'bajo'),
+                      grupo(t['alto'], 'Mayor impago', 'alto')], className='panel prioridad')
+                      for t in datos['tarjetas']], className='prioridades')]
+
+
+def vista_historico(riesgo):
+    return html.Div([
+        cabecera('Volumen y riesgo de la cartera', 'Créditos vehiculares · Agosto a octubre de 2018',
+                 html.A([icono('mas'), 'Evaluar solicitud'], href='#solicitud', className='boton primario')),
+        escenarios(riesgo),
+        html.H2('¿Qué perfiles y condiciones destacan para Ventas?', className='titulo-ventas'),
         html.Div([
             html.Div([icono('calendario'), html.Span('Período'),
                       dcc.Dropdown(id='periodo', options=[{'label': n, 'value': v} for v, n in PERIODOS.items()],
                                    value='todos', clearable=False, searchable=False)], className='filtro-periodo'),
             etiqueta('Histórico observado', 'verde'),
         ], className='barra-filtros'),
+        html.Div(id='prioridades', **{'aria-live':'polite'}),
+        html.P('Grupos con al menos el 3 % de los créditos del período. La inicial se aproxima con 100 % menos el LTV. '
+               'Las tasas describen asociaciones históricas y no se suman entre grupos.', className='fuente'),
         html.Div(id='kpis', className='metricas'),
         html.Div([
             html.Article([
-                cabecera_panel('Evolución del incumplimiento', 'Referencia de los tres meses · agosto a octubre de 2018'),
+                cabecera_panel('Análisis comercial', 'Compara segmentos del período o consulta la tendencia de tres meses.'),
+                dcc.RadioItems(id='analisis', options=[{'value':'volumen', 'label':'Monto y riesgo'},
+                                                       {'value':'meses', 'label':'Evolución mensual'}],
+                               value='volumen', className='modos'),
                 grafico('tendencia'),
-                html.Div([html.Span(className='leyenda-punto'), 'Primera cuota no pagada al vencimiento'], className='leyenda'),
+                html.Div(id='nota-comercial', className='leyenda'),
             ], className='panel'),
             html.Article([
                 cabecera_panel('Incumplimiento por segmento', 'Tasa observada en el período seleccionado'),
@@ -137,15 +205,15 @@ def vista_historico(escenarios=()):
             ], className='panel'),
         ], className='graficos-grid'),
         html.Article([
-            cabecera_panel('Detalle de segmentos', 'Volumen y tasa observada por grupo. Códigos de fabricante según la fuente.',
+            cabecera_panel('Volumen y riesgo por segmento', 'Las barras muestran la participación en el monto total. Las tasas superiores al promedio aparecen en ámbar.',
                 html.Button([icono('descarga'), 'Exportar CSV'], id='exportar', n_clicks=0, className='boton texto')),
             html.Div(html.Table([
-                html.Thead(html.Tr([html.Th(c) for c in ['Segmento', 'Créditos', 'Participación', 'Incumplimientos', 'Tasa']])),
+                html.Thead(html.Tr([html.Th(c) for c in ['Segmento', 'Créditos', '% créditos', 'Monto', 'Ticket medio', 'Impagos', 'Tasa']])),
                 html.Tbody(id='tabla-segmentos'),
             ]), className='tabla-scroll'), dcc.Download(id='descarga'),
         ], className='panel panel-tabla'),
-        html.P('Fuente: train.csv · Una fila por crédito desembolsado. Fabricantes con menos de 100 créditos se agrupan en Otros fabricantes.', className='fuente'),
-        tabla_escenarios(escenarios),
+        html.P('Fuente: train.csv · Montos en unidades monetarias originales. Una fila por crédito desembolsado. Fabricantes con menos de 100 créditos se agrupan en Otros fabricantes.', className='fuente'),
+
     ])
 
 
@@ -158,12 +226,12 @@ def vista_solicitud(boceto, campos_ampliados=(), ficha=(), sucursales=None, algo
             ], value=0, clearable=False, placeholder='Busca el código del proveedor'),
                          'Si el código no aparece, usa «Sin proveedor conocido».')
         if c == SUCURSAL:
-            return campo('Sucursal de origen', dcc.Dropdown(id=c, options=[
+            return campo('Sucursal de origen · obligatoria', dcc.Dropdown(id=c, options=[
                 {'label': 'Sin sucursal conocida', 'value': 0},
                 *[{'label': f'Sucursal {k}', 'value': int(k)} for k in sorted(sucursales['tasas'],key=int)]
             ], clearable=False, placeholder='Selecciona la sucursal'))
         if c == FABRICANTE:
-            return campo('Fabricante', dcc.Dropdown(id=c, options=[
+            return campo('Fabricante · obligatorio', dcc.Dropdown(id=c, options=[
                 {'label': f'Fabricante {codigo}', 'value': codigo} for codigo in CODIGOS_FABRICANTE
             ] + [{'label': 'Otro fabricante', 'value': 999}], clearable=False, placeholder='Selecciona un código'))
         return campo(ENTRADAS_AMPLIADAS[c], dcc.Input(
@@ -171,7 +239,7 @@ def vista_solicitud(boceto, campos_ampliados=(), ficha=(), sucursales=None, algo
             step='any' if c in IMPORTES else 1, placeholder=f'Ej. {EJEMPLO_AMPLIADO[c]}'))
 
     return html.Div([
-        cabecera('Calificar solicitud', 'Estima el riesgo de impago de la primera cuota.',
+        cabecera('Evaluar solicitud', '¿Qué probabilidad tiene un cliente de incumplir el pago de su primera cuota?',
                  html.Button([icono('reiniciar'), 'Cargar ejemplo'], id='ejemplo', n_clicks=0, className='boton secundario')),
         html.P('Modo sin modelo. Solo se revisan los campos.', className='nota-boceto') if boceto else None,
         html.Div([
@@ -228,6 +296,8 @@ def crear_app(carpeta=ROOT, servicio: ServicioEvaluacion | None = None, *, histo
     campos_ampliados = getattr(servicio, 'campos_ampliados', ())
     modelo = getattr(servicio, 'modelo', None)
     parametros = modelo if isinstance(modelo, dict) else {}
+    negocio = escenarios_locales(train, servicio, carpeta)
+    riesgo = presentar(negocio) if negocio else None
     app = Dash(__name__, title='Invoicia · Créditos vehiculares', assets_folder=str(ROOT / 'assets'),
                update_title=None)
     app.index_string = app.index_string.replace('<html>', '<html lang="es">')
@@ -247,7 +317,7 @@ def crear_app(carpeta=ROOT, servicio: ServicioEvaluacion | None = None, *, histo
         html.Div([
             html.Span(VISTAS['historico'], id='ruta-actual', hidden=True),
             html.Main([
-                html.Section(vista_historico(getattr(servicio, 'escenarios', ())), id='vista-historico'),
+                html.Section(vista_historico(riesgo), id='vista-historico'),
                 html.Section(vista_solicitud(boceto, campos_ampliados, getattr(servicio, 'ficha', ()),
                                              parametros.get('sucursales'), parametros.get('nombre', 'Gradient Boosting'),
                                              parametros.get('proveedores')),
@@ -280,10 +350,54 @@ def crear_app(carpeta=ROOT, servicio: ServicioEvaluacion | None = None, *, histo
                 + ['nav-item activo' if vista == v else 'nav-item' for v in VISTAS]
                 + ['page' if vista == v else None for v in VISTAS] + [VISTAS[vista]])
 
+    if riesgo:
+        @app.callback(Output('limite-impago', 'value'),
+                      *[Input(f'limite-{v}', 'n_clicks') for v in (15, 17, 20, 22)],
+                      prevent_initial_call=True)
+        def aplicar_ejemplo(*_):
+            return ctx.triggered_id.split('-')[-1]
+
+        @app.callback(Output('recomendacion', 'children'), Output('regla', 'value'),
+                      Output('curva', 'figure'), Output('leyenda-curva', 'children'),
+                      Input('limite-impago', 'value'))
+        def simular_limite(valor):
+            i, limite = elegir_escenario(riesgo['reglas'], valor)
+            leyenda = '' if limite is None else f"Línea naranja · Tu límite de {limite:g} %".replace('.', ',')
+            if limite is None:
+                resultado = html.P('Escribe un porcentaje de 0 a 100 con hasta dos decimales.', className='lectura')
+            elif i is None:
+                resultado = html.P('Ninguna estrategia cumplió este límite en octubre. Prueba un valor mayor.',
+                                   className='lectura')
+            else:
+                r = riesgo['reglas'][i]
+                resultado = [html.Div([html.Div([html.Strong(dato), html.Span(nombre)])
+                                       for nombre, dato in r['resumen']], className='resultado-limite'),
+                             html.P(r['estrategia'], className='estrategia'),
+                             html.P(r['cambio'], className='ayuda-limite')]
+                leyenda += ' · Punto verde del escenario elegido'
+            return resultado, i, curva(riesgo['puntos'], i, limite), leyenda
+
+        @app.callback(Output('resumen-regla', 'children'), Output('lectura-regla', 'children'),
+                      *[Output(f'fila-regla-{i}', 'className') for i in range(len(riesgo['reglas']))],
+                      Input('regla', 'value'))
+        def cambiar_regla(i):
+            reglas = riesgo['reglas']
+            if i is None:
+                return [[], '', *[''] * len(reglas)]
+            return [detalle_regla(reglas[i]), reglas[i]['lectura'],
+                    *['seleccionada' if i == j else '' for j in range(len(reglas))]]
+
+    @app.callback(Output('prioridades', 'children'), Input('periodo', 'value'))
+    def priorizar(periodo):
+        def consultar(mes, dimension):
+            return (*datos_historico(train, mes, dimension), None)
+        return tarjetas_ventas(prioridades(historico or consultar, periodo))
+
     @app.callback(Output('kpis', 'children'), Output('segmentos', 'figure'), Output('tendencia', 'figure'),
-                  Output('tabla-segmentos', 'children'), Input('periodo', 'value'), Input('segmento', 'value'))
-    def actualizar(periodo, segmento):
-        return resumen_historico(train, periodo, segmento, historico=historico)
+                  Output('tabla-segmentos', 'children'), Output('nota-comercial', 'children'),
+                  Input('periodo', 'value'), Input('segmento', 'value'), Input('analisis', 'value'))
+    def actualizar(periodo, segmento, modo):
+        return resumen_historico(train, periodo, segmento, historico=historico, modo=modo, con_nota=True)
 
     @app.callback(Output('descarga', 'data'), Input('exportar', 'n_clicks'),
                   State('periodo', 'value'), State('segmento', 'value'), prevent_initial_call=True)
